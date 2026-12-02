@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$1
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+install -Dm755 "$repo/rootfs/usr/lib/lunara/smoke-check" "$root/usr/lib/lunara/smoke-check"
+install -Dm644 "$repo/rootfs/etc/systemd/system/lunara-smoke.service" "$root/etc/systemd/system/lunara-smoke.service"
+systemctl --root="$root" enable NetworkManager.service lunara-smoke.service
+printf 'lunara\n' > "$root/etc/hostname"
+printf '127.0.0.1 localhost\n127.0.1.1 lunara\n' > "$root/etc/hosts"
+# Leave upstream os-release intact until release metadata is designed.
+# A live image must not contain a persistent machine ID.
+: > "$root/etc/machine-id"

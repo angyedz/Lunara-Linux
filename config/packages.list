@@ -1,0 +1,14 @@
+ubuntu-keyring
+ca-certificates
+systemd-sysv
+systemd-resolved
+dbus
+linux-image-generic
+initramfs-tools
+casper
+network-manager
+sudo
+iproute2
+iputils-ping
+less
+nano

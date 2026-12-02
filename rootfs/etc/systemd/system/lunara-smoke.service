@@ -1,0 +1,13 @@
+[Unit]
+Description=Lunara development live boot smoke check
+ConditionKernelCommandLine=lunara.smoke=1
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/lunara/smoke-check
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

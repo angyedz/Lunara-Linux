@@ -1,0 +1,28 @@
+# Architecture
+
+## Foundation
+
+- Ubuntu 26.04 LTS (resolute), amd64; Ubuntu archive, updates and security pockets only.
+- APT/dpkg, Ubuntu generic Linux kernel, systemd, NetworkManager.
+- Explicit minimal package list; no full desktop metapackage or snapd.
+- mmdebstrap for rootfs construction, Ubuntu Casper for live boot, SquashFS and GRUB for ISO construction.
+- Upstream security updates remain enabled. Package versions are captured in a manifest; bit-for-bit reproducibility is not yet established.
+
+## Planned desktop
+
+Use KDE Plasma infrastructure with a verified X11 session, KWin X11, Qt 6 and QML. Prefer existing extension points to forks. Lunara UI is a planned reusable UI library based on standard Qt/KDE facilities; LingmoUI is a design/architecture reference, not a dependency. Raye Linux, BigLinux and AeroThemePlasma are reference projects, not bundled dependencies. Branded settings and process-monitoring applications should use existing system APIs.
+
+## Build and verification
+
+The first development ISO is console-only. GRUB offers normal live boot and a diagnostic boot entry. QEMU must demonstrate actual live-root startup and local package/network checks on BIOS and UEFI. The smoke check is not an internet connectivity test or hardware compatibility certification. Secure Boot, graphical sessions and installation remain future work.
+
+## Upstream references
+
+- https://manpages.ubuntu.com/manpages/noble/man1/mmdebstrap.1.html
+- https://packages.ubuntu.com/resolute/casper
+- https://help.ubuntu.com/community/MakeALiveCD/DVD/BootableFlashFromHarddiskInstall
+- https://www.gnu.org/software/grub/manual/grub/grub.html
+- https://github.com/LingmoOS/LingmoUI
+- https://github.com/Raye-Linux/theme
+
+Use upstream packages rather than copied implementation code. Preserve applicable license notices and source availability when distributing packages.
