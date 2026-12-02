@@ -1,0 +1,55 @@
+name: Build Lunara development ISO
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iso-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin mtools qemu-system-x86 ovmf make python3
+      - name: Check build scripts
+        run: make check
+      - name: Build development ISO
+        run: make iso
+      - name: Verify checksum
+        run: cd dist && sha256sum -c SHA256SUMS
+      - name: Boot the ISO in QEMU (BIOS and UEFI)
+        run: make test
+      - name: Upload verified ISO and package manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunara-amd64
+          path: |
+            dist/lunara-amd64.iso
+            dist/SHA256SUMS
+            dist/packages.tsv
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Upload boot logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-logs
+          path: dist/boot-*.log
+          if-no-files-found: ignore
+          retention-days: 7
