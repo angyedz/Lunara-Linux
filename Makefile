@@ -4,7 +4,9 @@ iso:
 	sudo bash scripts/build-iso.sh
 
 check:
-	for script in scripts/*.sh rootfs/usr/lib/lunara/smoke-check; do bash -n "$script" || exit; done
+	bash -n scripts/build-iso.sh
+	bash -n scripts/configure-rootfs.sh
+	bash -n rootfs/usr/lib/lunara/smoke-check
 	python3 -m py_compile tests/boot.py
 
 test:
