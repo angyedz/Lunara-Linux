@@ -23,5 +23,15 @@ Pane {
             color: Theme.glassHighlight
             opacity: root.glass ? 1 : 0
         }
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 1
+            height: 1
+            radius: 1
+            color: Theme.dark ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(0.20, 0.28, 0.38, 0.045)
+            opacity: root.glass ? 1 : 0
+        }
     }
 }
