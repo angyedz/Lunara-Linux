@@ -99,7 +99,7 @@ L.AppWindow {
         Rectangle {
             Layout.fillHeight:true
             Layout.preferredWidth:252
-            color:L.Theme.surface
+            color:L.Theme.sidebar
             ColumnLayout {
                 anchors.fill:parent
                 anchors.margins:14
@@ -158,10 +158,10 @@ L.AppWindow {
                                                 Layout.preferredWidth:27
                                                 Layout.preferredHeight:27
                                                 radius:9
-                                                color:nav.highlighted ? "#335d93" : "#405875"
+                                                color:nav.highlighted ? L.Theme.iconSelected : L.Theme.iconSurface
                                                 Image { anchors.centerIn:parent; width:17; height:17; source:"qrc:/assets/"+nav.modelData.id+".svg"; sourceSize.width:20; sourceSize.height:20 }
                                             }
-                                            Label { Layout.fillWidth:true; text:nav.modelData.title; color:nav.highlighted ? L.Theme.onAccent : L.Theme.text; font.weight:nav.highlighted ? Font.Medium : Font.Normal; elide:Text.ElideRight }
+                                            Label { Layout.fillWidth:true; text:nav.modelData.title; color:L.Theme.text; font.weight:nav.highlighted ? Font.Medium : Font.Normal; elide:Text.ElideRight }
                                         }
                                     }
                                 }
@@ -188,6 +188,7 @@ L.AppWindow {
                 spacing:16
                 L.SectionHeading { Layout.fillWidth:true; title:window.current.title; description:window.current.description }
                 L.Card {
+                    glass:true
                     Layout.fillWidth:true
                     visible:window.page==="appearance"
                     ColumnLayout {
@@ -208,7 +209,7 @@ L.AppWindow {
                                     highlighted:settingsBackend.currentScheme===modelData.id
                                     Accessible.name:qsTr("Apply %1 system colors").arg(modelData.name)
                                     onClicked:settingsBackend.applyScheme(modelData.id)
-                                    background:Rectangle { radius:10; color:L.Theme.field; border.width:schemeCard.highlighted?2:1; border.color:schemeCard.highlighted||schemeCard.hovered?L.Theme.accent:L.Theme.border }
+                                    background:Rectangle { radius:10; color:L.Theme.glassField; border.width:schemeCard.highlighted?2:1; border.color:schemeCard.highlighted?L.Theme.accent:schemeCard.hovered?L.Theme.selectedBorder:L.Theme.glassBorder }
                                     contentItem:ColumnLayout {
                                         spacing:6
                                         Rectangle {
@@ -249,7 +250,19 @@ L.AppWindow {
                             Label { text:"Lunara Linux"; font.pixelSize:30; font.weight:Font.DemiBold; color:L.Theme.text }
                             Label { Layout.fillWidth:true; text:qsTr("Desktop development preview"); color:L.Theme.secondaryText; wrapMode:Text.WordWrap }
                         }
-                        Image { Layout.preferredWidth:160; Layout.preferredHeight:90; source:"qrc:/assets/wallpaper.svg"; fillMode:Image.PreserveAspectFit; sourceSize.width:320; sourceSize.height:180 }
+                        Rectangle {
+                            Layout.preferredWidth:116
+                            Layout.preferredHeight:42
+                            radius:10
+                            color:L.Theme.glassField
+                            border.color:L.Theme.glassBorder
+                            RowLayout {
+                                anchors.centerIn:parent
+                                spacing:7
+                                Image { source:"qrc:/assets/logo.svg"; sourceSize.width:19; sourceSize.height:19; Layout.preferredWidth:19; Layout.preferredHeight:19 }
+                                Label { text:qsTr("DEVELOPMENT"); color:L.Theme.secondaryText; font.pixelSize:10; font.weight:Font.DemiBold }
+                            }
+                        }
                     }
                 }
                 L.Card {
