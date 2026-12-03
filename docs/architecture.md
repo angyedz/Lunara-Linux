@@ -3,7 +3,7 @@
 ## Foundation
 
 - Ubuntu 26.04 LTS (resolute), amd64; Ubuntu archive, updates and security pockets only.
-- APT/dpkg, Ubuntu generic Linux kernel, systemd, NetworkManager.
+- APT/dpkg, Ubuntu generic Linux kernel, systemd, NetworkManager. Netplan delegates desktop networking to NetworkManager, following the [Ubuntu desktop renderer configuration](https://netplan.readthedocs.io/en/stable/nm-all/).
 - Explicit minimal package list; no full desktop metapackage or snapd.
 - mmdebstrap for rootfs construction, Ubuntu Casper for live boot, SquashFS and GRUB for ISO construction.
 - Upstream security updates remain enabled. Package versions are captured in a manifest; bit-for-bit reproducibility is not yet established.

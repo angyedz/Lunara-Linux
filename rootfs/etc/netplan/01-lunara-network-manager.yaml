@@ -1,0 +1,4 @@
+# Delegate desktop networking to NetworkManager.
+network:
+  version: 2
+  renderer: NetworkManager

@@ -6,6 +6,7 @@ dbus
 linux-image-generic
 initramfs-tools
 casper
+netplan.io
 network-manager
 sudo
 iproute2
