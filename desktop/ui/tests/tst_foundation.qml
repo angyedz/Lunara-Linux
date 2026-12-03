@@ -27,10 +27,20 @@ Item {
                 id: row
                 Layout.fillWidth: true
                 title: "Test control"
-                accessory: Switch { Accessible.name: "Test control" }
+                accessory: L.Toggle { Accessible.name: "Test control" }
             }
         }
     }
+
+    L.ActionButton {
+        id: action
+        y: 180
+        text: "Action"
+        primary: true
+    }
+    SignalSpy { id: actionSpy; target: action; signalName: "clicked" }
+    L.InputField { id: field; y: 240; width: 220 }
+    L.ValueSlider { id: slider; y: 300; width: 220; from: 0; to: 10; stepSize: 1 }
 
     TestCase {
         name: "LunaraFoundation"
@@ -70,6 +80,32 @@ Item {
             mouseClick(control)
             compare(control.checked, false)
             control.enabled = true
+        }
+
+        function test_action_and_input() {
+            actionSpy.clear()
+            mouseClick(action)
+            compare(actionSpy.count, 1)
+            action.forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            compare(actionSpy.count, 2)
+            action.enabled = false
+            mouseClick(action)
+            compare(actionSpy.count, 2)
+            action.enabled = true
+            field.text = ""
+            field.forceActiveFocus()
+            keyClicks("Lunara")
+            compare(field.text, "Lunara")
+        }
+
+        function test_slider_keyboard() {
+            slider.value = 5
+            slider.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            compare(slider.value, 6)
+            keyClick(Qt.Key_Left)
+            compare(slider.value, 5)
         }
 
         function test_layout() {

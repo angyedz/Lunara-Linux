@@ -4,3 +4,8 @@ AppWindow 1.0 AppWindow.qml
 Card 1.0 Card.qml
 SectionHeading 1.0 SectionHeading.qml
 SettingRow 1.0 SettingRow.qml
+ActionButton 1.0 ActionButton.qml
+NavigationItem 1.0 NavigationItem.qml
+Toggle 1.0 Toggle.qml
+InputField 1.0 InputField.qml
+ValueSlider 1.0 ValueSlider.qml

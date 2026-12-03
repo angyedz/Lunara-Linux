@@ -16,6 +16,11 @@ set(module_files
     qml/Lunara/UI/Card.qml
     qml/Lunara/UI/SectionHeading.qml
     qml/Lunara/UI/SettingRow.qml
+    qml/Lunara/UI/ActionButton.qml
+    qml/Lunara/UI/NavigationItem.qml
+    qml/Lunara/UI/Toggle.qml
+    qml/Lunara/UI/InputField.qml
+    qml/Lunara/UI/ValueSlider.qml
 )
 install(FILES ${module_files} DESTINATION "${CMAKE_INSTALL_LIBDIR}/qt6/qml/Lunara/UI")
 

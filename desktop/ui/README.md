@@ -18,7 +18,7 @@ L.AppWindow {
 }
 ```
 
-The module provides palette and spacing tokens, a native application window, a card, a section heading and a composable settings row. Standard Qt Quick Controls remain responsible for buttons, keyboard input, switches, dialogs and accessibility. The gallery opts into the Qt Fusion style; the module itself does not impose an application-wide style. Theme overrides are local to the current QML engine; they are not system configuration.
+The module provides palette and spacing tokens, a native application window, a card, a section heading and a composable settings row. Standard Qt Quick Controls remain responsible for buttons, keyboard input, switches, dialogs and accessibility. ActionButton, NavigationItem, Toggle, ValueSlider and InputField specialize the native controls' visual delegates, preserving Qt input and accessibility behavior. Unstyled controls use Fusion in the gallery. The module itself does not impose an application-wide style. Theme overrides are local to the current QML engine; they are not system configuration.
 
 ## Build and test on Ubuntu 26.04
 
@@ -39,6 +39,7 @@ To install the QML module into the normal distro import path, configure with `-D
 ## Upstream references and boundaries
 
 - [LingmoUI](https://github.com/LingmoOS/LingmoUI): reference for a shared Qt Quick control library, style and gallery structure. GPLv3; no Lingmo code, assets, fonts or runtime dependency are included.
+- [Qt control customization](https://doc.qt.io/qt-6.10/qtquickcontrols-customize.html): specialize visual delegates without replacing native input logic.
 - [Qt Quick Controls Fusion](https://doc.qt.io/qt-6/qtquickcontrols-fusion.html): use the standard palette-aware controls rather than reimplementing interaction.
 - [Qt QML modules](https://doc.qt.io/qt-6/qtqml-modules-qmldir.html): standard declarative module registration.
 - [Qt Quick Test](https://doc.qt.io/qt-6/qtquicktest-index.html): real QML interaction tests.

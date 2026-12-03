@@ -37,13 +37,13 @@ L.AppWindow {
                     color: L.Theme.secondaryText
                 }
                 Item { Layout.preferredHeight: 12 }
-                ItemDelegate {
+                L.NavigationItem {
                     Layout.fillWidth: true
                     text: qsTr("Controls")
                     highlighted: pages.currentIndex === 0
                     onClicked: pages.currentIndex = 0
                 }
-                ItemDelegate {
+                L.NavigationItem {
                     Layout.fillWidth: true
                     text: qsTr("Appearance")
                     highlighted: pages.currentIndex === 1
@@ -76,7 +76,7 @@ L.AppWindow {
                     L.SectionHeading {
                         Layout.fillWidth: true
                         title: qsTr("Controls")
-                        description: qsTr("Standard Qt controls in the Lunara palette.")
+                        description: qsTr("Native Qt controls with Lunara styling.")
                     }
                     L.Card {
                         Layout.fillWidth: true
@@ -87,7 +87,7 @@ L.AppWindow {
                                 Layout.fillWidth: true
                                 title: qsTr("Example switch")
                                 description: qsTr("Changes local preview state only.")
-                                accessory: Switch {
+                                accessory: L.Toggle {
                                     id: exampleSwitch
                                     checked: true
                                     Accessible.name: qsTr("Example switch")
@@ -97,7 +97,7 @@ L.AppWindow {
                                 Layout.fillWidth: true
                                 title: qsTr("Example value")
                                 description: qsTr("Use the arrow keys or drag the slider.")
-                                accessory: Slider {
+                                accessory: L.ValueSlider {
                                     from: 0
                                     to: 100
                                     value: 65
@@ -110,12 +110,13 @@ L.AppWindow {
                                 text: qsTr("Example checkbox")
                                 checked: true
                             }
-                            TextField {
+                            L.InputField {
                                 Layout.fillWidth: true
                                 placeholderText: qsTr("Type something…")
                                 Accessible.name: qsTr("Example text input")
                             }
-                            Button {
+                            L.ActionButton {
+                                primary: true
                                 text: qsTr("Open example dialog")
                                 onClicked: exampleDialog.open()
                             }
