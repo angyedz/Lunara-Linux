@@ -41,6 +41,8 @@ jobs:
           root = pathlib.Path('branding/plasma')
           for path in root.rglob('metadata.json'):
               json.loads(path.read_text())
+          for path in pathlib.Path('branding/icons').rglob('*.svg'):
+              ET.parse(path)
           required = {'center','top','bottom','left','right','topleft','topright','bottomleft','bottomright'}
           for path in root.rglob('*.svg'):
               ids = {e.attrib.get('id') for e in ET.parse(path).iter()}

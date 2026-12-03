@@ -2,7 +2,7 @@
 Name=Lunara
 Comment=Lunara icons with Breeze fallback
 Inherits=breeze-dark,breeze,hicolor
-Directories=scalable/apps
+Directories=scalable/apps,scalable/status
 
 [scalable/apps]
 Size=64
@@ -10,3 +10,10 @@ MinSize=16
 MaxSize=512
 Type=Scalable
 Context=Applications
+
+[scalable/status]
+Size=22
+MinSize=16
+MaxSize=64
+Type=Scalable
+Context=Status
