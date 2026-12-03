@@ -3,6 +3,7 @@
 #include <QProcess>
 #include <QStringList>
 #include <QVariantList>
+#include <QTimer>
 
 class SettingsBackend : public QObject {
     Q_OBJECT
@@ -53,6 +54,7 @@ private:
     void finishDiscovery();
     QProcess m_discovery;
     QProcess m_appearance;
+    QTimer m_appearanceTimeout;
     bool m_applying = false;
     QString m_appearanceError;
     QString m_shell;

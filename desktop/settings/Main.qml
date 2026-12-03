@@ -51,13 +51,16 @@ L.AppWindow {
             {id:"power",title:qsTr("Power & session"),description:qsTr("Energy and session preferences."),items:[["kcm_powerdevilprofilesconfig",qsTr("Power management"),qsTr("Sleep and energy profiles")],["kcm_smserver",qsTr("Desktop session"),qsTr("Login and logout behavior")]]},
             {id:"about",title:qsTr("About"),description:qsTr("Your computer, at a glance."),items:[]}]}
     ]
-    readonly property var allPages: groups.flatMap(g => g.entries)
+    readonly property var allPages: groups.reduce((pages, group) => pages.concat(group.entries), [])
     readonly property var current: allPages.find(p=>p.id===page) || allPages[0]
     function matches(p) {
         const q=query.trim().toLowerCase()
         return !q || (p.title+" "+p.description+" "+p.items.map(i=>i[1]+" "+i[2]).join(" ")).toLowerCase().includes(q)
     }
-    function selectPage(id) { page=id; contentScroll.contentItem.contentY=0 }
+    function selectPage(id) {
+        page=id
+        if (contentScroll.contentItem) contentScroll.contentItem.contentY=0
+    }
 
     component GroupTitle: Label {
         color:L.Theme.secondaryText

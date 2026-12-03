@@ -5,13 +5,16 @@
 #include <QTimer>
 #include <QFile>
 #include <QDir>
-#include <QSettings>
 #include <QStorageInfo>
 #include <QThread>
 
 SettingsBackend::SettingsBackend(QObject *parent) : QObject(parent)
 {
+    m_appearanceTimeout.setSingleShot(true);
+    m_appearanceTimeout.setInterval(10000);
+    connect(&m_appearanceTimeout, &QTimer::timeout, &m_appearance, &QProcess::kill);
     connect(&m_appearance, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
+        m_appearanceTimeout.stop();
         m_applying = false;
         if (code != 0 || status != QProcess::NormalExit)
             m_appearanceError = tr("Could not apply the color scheme.");
@@ -19,6 +22,7 @@ SettingsBackend::SettingsBackend(QObject *parent) : QObject(parent)
     });
     connect(&m_appearance, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
+            m_appearanceTimeout.stop();
             m_applying = false;
             m_appearanceError = tr("The Plasma color scheme tool could not start.");
             emit appearanceChanged();
@@ -157,9 +161,13 @@ QStringList SettingsBackend::schemes() const {
 QString SettingsBackend::currentScheme() const {
     const auto dirs = QStandardPaths::standardLocations(QStandardPaths::GenericConfigLocation);
     for (const auto &dir : dirs) {
-        QSettings cfg(dir + "/kdeglobals", QSettings::IniFormat);
-        const auto value = cfg.value("General/ColorScheme").toString();
-        if (!value.isEmpty()) return value;
+        bool general = false;
+        for (const auto &raw : readText(dir + "/kdeglobals").split('\n')) {
+            const auto line = raw.trimmed();
+            if (line.startsWith('[')) general = line == "[General]";
+            if (general && line.startsWith("ColorScheme="))
+                return line.mid(12).trimmed();
+        }
     }
     return {};
 }
@@ -175,7 +183,5 @@ void SettingsBackend::applyScheme(const QString &name) {
     m_applying = true;
     emit appearanceChanged();
     m_appearance.start(program, {name});
-    QTimer::singleShot(10000, this, [this] {
-        if (m_applying && m_appearance.state() != QProcess::NotRunning) m_appearance.kill();
-    });
+    if (m_applying) m_appearanceTimeout.start();
 }
