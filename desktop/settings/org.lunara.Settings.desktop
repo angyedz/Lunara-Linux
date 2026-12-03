@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Lunara Settings
+Comment=Configure your desktop and view system information
+Exec=lunara-settings
+Icon=org.lunara.Settings
+Terminal=false
+Categories=Settings;DesktopSettings;

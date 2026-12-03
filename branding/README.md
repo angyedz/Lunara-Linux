@@ -1,0 +1,2 @@
+# Lunara branding
+Original SVG assets and preliminary vector landscape, using Lunara UI colors. Future app icons are assets only, not fake installed launchers. Breeze remains the fallback for icons and native window decorations. Native KDE uses supported color and icon configuration; Lunara UI is embedded in the Settings app, not injected into arbitrary KDE binaries. The wallpaper is vector artwork, not the photographic concept.

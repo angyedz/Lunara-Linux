@@ -18,6 +18,21 @@ xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id #'
 if xrandr | grep -q '^[[:space:]]*1280x800[[:space:]]'; then
     xrandr -s 1280x800 || true
 fi
+plasma-apply-colorscheme LunaraDark
+plasma-apply-wallpaperimage /usr/share/lunara/wallpaper.png
+kwriteconfig6 --file kdeglobals --group Icons --key Theme Lunara
 sleep 5
 mkdir -p "$HOME/.cache"
 printf 'x11\n' > "$HOME/.cache/lunara-desktop-ready"
+
+sleep 20
+LUNARA_UI_THEME=dark QT_QUICK_BACKEND=software lunara-settings >"$HOME/.cache/lunara-settings-preview.log" 2>&1 &
+for attempt in {1..60}; do
+    if xwininfo -root -tree | grep -q 'Lunara Settings'; then
+        sleep 4
+        printf 'ready\n' > "$HOME/.cache/lunara-settings-ready"
+        exit 0
+    fi
+    sleep 2
+done
+exit 1

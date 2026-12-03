@@ -60,14 +60,19 @@ def main():
             vm = subprocess.Popen(cmd, stdout=errors, stderr=subprocess.STDOUT)
             try:
                 deadline = time.monotonic() + 480
+                desktop_captured = False
                 while time.monotonic() < deadline:
                     if vm.poll() is not None:
                         raise RuntimeError(f"QEMU exited early: {vm.returncode}")
                     serial = log.read_bytes() if log.exists() else b""
-                    if b"LUNARA_DESKTOP_READY" in serial:
+                    if not desktop_captured and b"LUNARA_DESKTOP_READY" in serial:
                         time.sleep(3)
                         capture(qmp, output / "desktop.png")
                         print("Captured live KDE X11 desktop framebuffer", flush=True)
+                        desktop_captured = True
+                    if desktop_captured and b"LUNARA_SETTINGS_READY" in serial:
+                        capture(qmp, output / "settings.png")
+                        print("Captured live Lunara Settings inside QEMU", flush=True)
                         return
                     if b"LUNARA_DESKTOP_FAILED" in serial:
                         raise RuntimeError("Guest did not reach a working KDE X11 desktop")

@@ -1,5 +1,8 @@
 [General]
-ColorScheme=BreezeDark
+ColorScheme=LunaraDark
 
 [KDE]
 LookAndFeelPackage=org.kde.breezedark.desktop
+
+[Icons]
+Theme=Lunara

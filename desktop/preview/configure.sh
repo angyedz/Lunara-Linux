@@ -14,5 +14,16 @@ install -Dm755 "$here/report-ready.sh" "$root/usr/lib/lunara/report-desktop-read
 install -Dm644 "$here/session-ready.desktop" "$root/etc/xdg/autostart/lunara-desktop-ready.desktop"
 install -Dm644 "$here/preview-ready.service" "$root/etc/systemd/system/lunara-desktop-ready.service"
 install -Dm644 "$here/kdeglobals" "$root/etc/xdg/kdeglobals"
+repo="$(cd "$here/../.." && pwd)"
+install -Dm644 "$repo/branding/LunaraDark.colors" "$root/usr/share/color-schemes/LunaraDark.colors"
+install -Dm644 "$repo/branding/logo.svg" "$root/usr/share/lunara/logo.svg"
+install -Dm644 "$repo/build/branding/wallpaper.png" "$root/usr/share/lunara/wallpaper.png"
+install -Dm644 "$repo/branding/icons/index.theme" "$root/usr/share/icons/Lunara/index.theme"
+for icon in "$repo"/branding/icons/scalable/apps/*.svg; do
+    install -Dm644 "$icon" "$root/usr/share/icons/Lunara/scalable/apps/$(basename "$icon")"
+done
+test -x "$repo/build/settings/lunara-settings"
+install -Dm755 "$repo/build/settings/lunara-settings" "$root/usr/bin/lunara-settings"
+install -Dm644 "$repo/desktop/settings/org.lunara.Settings.desktop" "$root/usr/share/applications/org.lunara.Settings.desktop"
 systemctl --root="$root" enable sddm.service lunara-desktop-ready.service
 systemctl --root="$root" set-default graphical.target
