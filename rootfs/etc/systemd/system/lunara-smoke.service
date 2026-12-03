@@ -8,6 +8,8 @@ Wants=NetworkManager.service
 Type=oneshot
 ExecStart=/usr/lib/lunara/smoke-check
 TimeoutStartSec=120
+StandardOutput=journal+console
+StandardError=inherit
 
 [Install]
 WantedBy=multi-user.target

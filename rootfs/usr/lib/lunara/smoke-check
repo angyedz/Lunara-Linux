@@ -1,18 +1,30 @@
 #!/bin/bash
 set -euo pipefail
 
-# Only runs in the explicitly selected diagnostic boot entry.
-exec >/dev/ttyS0 2>&1
-trap 'echo LUNARA_SMOKE_FAILED' ERR
+# The service owns diagnostic output; a concurrent login prompt must not
+# reset the serial terminal while the checks are running.
+trap 'status=$?; if (( status != 0 )); then echo "LUNARA_SMOKE_FAILED (exit $status)"; fi' EXIT
+echo 'Checking live root filesystem'
 test "$(findmnt -n -o FSTYPE /)" = overlay
+echo 'Checking package database'
 apt-get check
 test -z "$(dpkg --audit)"
 if dpkg-query -W -f='${db:Status-Status}\n' snapd 2>/dev/null | grep -qx installed; then
     echo 'Unexpected snapd installation'
     exit 1
 fi
+
 # Check virtual NIC and DHCP, not external network availability.
-nm-online -q -t 60
-ip -4 route show default | grep -q '^default '
+echo 'Waiting for NetworkManager connectivity'
+if ! nm-online -t 60; then
+    nmcli device status
+    ip -brief address
+    ip route
+    exit 1
+fi
+nmcli device status
+routes=$(ip -4 route show default)
+printf '%s\n' "$routes"
+grep -q '^default ' <<< "$routes"
 echo LUNARA_SMOKE_OK
 systemctl --no-block poweroff

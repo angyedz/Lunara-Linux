@@ -37,6 +37,7 @@ jobs:
         timeout-minutes: 10
         run: timeout --kill-after=10s 9m python3 -u tests/boot.py dist/lunara-amd64.iso bios
       - name: Boot the ISO in QEMU (UEFI)
+        if: ${{ !cancelled() && steps.checksum.outcome == 'success' }}
         timeout-minutes: 10
         run: timeout --kill-after=10s 9m python3 -u tests/boot.py dist/lunara-amd64.iso uefi
       - name: Upload verified ISO and package manifest
