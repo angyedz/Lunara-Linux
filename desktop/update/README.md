@@ -1,0 +1,2 @@
+# Lunara Update
+Unprivileged APT upgrade simulation, package version comparison, search, cancellation, and complete APT output. Uses locally cached repository data only; never installs or removes anything. Actual repository refresh and authenticated updates are intentionally deferred until a proper privileged backend is integrated.\n
