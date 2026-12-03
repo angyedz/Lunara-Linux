@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Lunara desktop preview check
+Exec=/usr/lib/lunara/desktop-session-ready
+OnlyShowIn=KDE;
+NoDisplay=true

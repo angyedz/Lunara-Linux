@@ -12,3 +12,7 @@ printf '127.0.0.1 localhost\n127.0.1.1 lunara\n' > "$root/etc/hosts"
 # Leave upstream os-release intact until release metadata is designed.
 # A live image must not contain a persistent machine ID.
 : > "$root/etc/machine-id"
+
+if [[ ${LUNARA_PROFILE:-base} == desktop ]]; then
+    bash "$repo/desktop/preview/configure.sh" "$root"
+fi

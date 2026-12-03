@@ -1,0 +1,92 @@
+"""Capture the actual QEMU framebuffer after the guest's X11 desktop is ready."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def command(stream, name, arguments=None):
+    request = {"execute": name}
+    if arguments:
+        request["arguments"] = arguments
+    stream.write(json.dumps(request).encode() + b"\n")
+    while True:
+        line = stream.readline()
+        if not line:
+            raise RuntimeError("QMP disconnected")
+        reply = json.loads(line)
+        if "error" in reply:
+            raise RuntimeError(reply["error"])
+        if "return" in reply:
+            return reply["return"]
+
+
+def capture(qmp, destination):
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(15)
+        connection.connect(str(qmp))
+        with connection.makefile("rwb", buffering=0) as stream:
+            greeting = json.loads(stream.readline())
+            if "QMP" not in greeting:
+                raise RuntimeError("Expected QMP greeting")
+            command(stream, "qmp_capabilities")
+            command(stream, "screendump", {"filename": str(destination), "format": "png"})
+    if not destination.is_file() or destination.stat().st_size == 0:
+        raise RuntimeError("QEMU did not produce an image")
+
+
+def main():
+    iso = Path(sys.argv[1]).resolve(strict=True)
+    output = Path(sys.argv[2]).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    log = output / "serial.log"
+    accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg"
+    with tempfile.TemporaryDirectory() as work:
+        qmp = Path(work) / "qmp.sock"
+        cmd = [
+            "qemu-system-x86_64", "-m", "4096", "-smp", "2",
+            "-accel", accel, "-display", "none", "-vga", "std",
+            "-serial", f"file:{log}", "-monitor", "none",
+            "-qmp", f"unix:{qmp},server=on,wait=off",
+            "-no-reboot", "-boot", "order=d", "-cdrom", str(iso),
+            "-nic", "user,model=virtio-net-pci",
+        ]
+        print(f"Booting actual desktop ISO with {accel}", flush=True)
+        with (output / "qemu.log").open("wb") as errors:
+            vm = subprocess.Popen(cmd, stdout=errors, stderr=subprocess.STDOUT)
+            try:
+                deadline = time.monotonic() + 480
+                while time.monotonic() < deadline:
+                    if vm.poll() is not None:
+                        raise RuntimeError(f"QEMU exited early: {vm.returncode}")
+                    serial = log.read_bytes() if log.exists() else b""
+                    if b"LUNARA_DESKTOP_READY" in serial:
+                        time.sleep(3)
+                        capture(qmp, output / "desktop.png")
+                        print("Captured live KDE X11 desktop framebuffer", flush=True)
+                        return
+                    if b"LUNARA_DESKTOP_FAILED" in serial:
+                        raise RuntimeError("Guest did not reach a working KDE X11 desktop")
+                    time.sleep(2)
+                raise RuntimeError("Desktop readiness timed out")
+            except Exception:
+                if qmp.exists() and vm.poll() is None:
+                    try:
+                        capture(qmp, output / "diagnostic.png")
+                    except Exception as error:
+                        print(f"Diagnostic capture failed: {error}", file=sys.stderr)
+                if log.exists():
+                    print(log.read_text(errors="replace")[-16000:], file=sys.stderr)
+                raise
+            finally:
+                if vm.poll() is None:
+                    vm.kill()
+                vm.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()

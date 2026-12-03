@@ -1,0 +1,12 @@
+[Unit]
+Description=Report readiness of the live KDE X11 preview
+After=display-manager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/lunara/report-desktop-ready
+StandardOutput=journal+console
+StandardError=inherit
+
+[Install]
+WantedBy=graphical.target

@@ -14,7 +14,13 @@ trap 'echo "Build failed; working directory retained: $work" >&2' ERR
 root="$work/rootfs"
 iso="$work/iso"
 suite=resolute
-packages=$(paste -sd, config/packages.list)
+profile="${1:-base}"
+case "$profile" in
+    base) packages=$(paste -sd, config/packages.list); grub_config=config/grub.cfg ;;
+    desktop) packages=$(cat config/packages.list config/desktop-packages.list | paste -sd,); grub_config=config/grub-desktop.cfg ;;
+    *) echo "Unknown build profile: $profile" >&2; exit 2 ;;
+esac
+export LUNARA_PROFILE="$profile"
 keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
 
 # Let mmdebstrap manage package installation, mounts and cleanup.
@@ -39,7 +45,7 @@ initrd="$root/boot/initrd.img-${kernel##*/vmlinuz-}"
 test -s "$initrd"
 install -Dm644 "$kernel" "$iso/casper/vmlinuz"
 install -Dm644 "$initrd" "$iso/casper/initrd"
-install -Dm644 config/grub.cfg "$iso/boot/grub/grub.cfg"
+install -Dm644 "$grub_config" "$iso/boot/grub/grub.cfg"
 mkdir -p "$iso/.disk"
 printf 'Lunara Linux development image\n' > "$iso/.disk/info"
 
