@@ -1,0 +1,12 @@
+left_ptr 3 2
+hand2 12 3
+xterm 16 16
+crosshair 16 16
+fleur 16 16
+sb_h_double_arrow 16 16
+sb_v_double_arrow 16 16
+top_left_corner 16 16
+top_right_corner 16 16
+watch 16 16
+forbidden 16 16
+left_ptr_watch 3 2

@@ -21,6 +21,10 @@ fi
 # Apply appearance without erasing any existing desktop containments.
 plasma-apply-lookandfeel -a org.lunara.desktop
 plasma-apply-desktoptheme lunara
+plasma-apply-cursortheme LunaraCursor
+kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
+kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme __aurorae__svg__Lunara
+dbus-send --session --print-reply --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure
 plasma-apply-colorscheme LunaraDark
 plasma-apply-wallpaperimage /usr/share/lunara/wallpaper.png
 kwriteconfig6 --file kdeglobals --group Icons --key Theme Lunara

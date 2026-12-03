@@ -4,6 +4,7 @@ font=Noto Sans,10,-1,5,50,0,0,0,0,0
 
 [kdeglobals][KDE]
 widgetStyle=Breeze
+AnimationDurationFactor=0.85
 
 [kdeglobals][Icons]
 Theme=Lunara
@@ -12,8 +13,12 @@ Theme=Lunara
 name=lunara
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.breeze
-theme=Breeze
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__Lunara
 BorderSize=Normal
-ButtonsOnLeft=
+ButtonsOnLeft=M
 ButtonsOnRight=IAX
+
+[kcminputrc][Mouse]
+cursorTheme=LunaraCursor
+cursorSize=24

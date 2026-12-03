@@ -24,7 +24,7 @@ while IFS= read -r -d '' icon; do
     install -Dm644 "$icon" "$root/usr/share/icons/Lunara/$relative"
 done < <(find "$repo/branding/icons/scalable" -type f -name '*.svg' -print0)
 # Native Plasma styles and the global look-and-feel package.
-for package in desktoptheme/lunara look-and-feel/org.lunara.desktop; do
+for package in desktoptheme/lunara look-and-feel/org.lunara.desktop plasmoids/org.lunara.clock; do
     while IFS= read -r -d '' asset; do
         relative="${asset#"$repo/branding/plasma/"}"
         install -Dm644 "$asset" "$root/usr/share/plasma/$relative"
@@ -32,6 +32,14 @@ for package in desktoptheme/lunara look-and-feel/org.lunara.desktop; do
 done
 install -Dm644 "$here/plasmarc" "$root/etc/xdg/plasmarc"
 install -Dm644 "$here/kwinrc" "$root/etc/xdg/kwinrc"
+install -Dm644 "$here/kcminputrc" "$root/etc/xdg/kcminputrc"
+for asset in "$repo"/branding/aurorae/Lunara/*; do
+    install -Dm644 "$asset" "$root/usr/share/aurorae/themes/Lunara/$(basename "$asset")"
+done
+test -s "$repo/build/branding/LunaraCursor/cursors/left_ptr"
+mkdir -p "$root/usr/share/icons/LunaraCursor"
+cp -a "$repo/build/branding/LunaraCursor/." "$root/usr/share/icons/LunaraCursor/"
+
 test -x "$repo/build/settings/lunara-settings"
 install -Dm755 "$repo/build/settings/lunara-settings" "$root/usr/bin/lunara-settings"
 install -Dm644 "$repo/desktop/settings/org.lunara.Settings.desktop" "$root/usr/share/applications/org.lunara.Settings.desktop"

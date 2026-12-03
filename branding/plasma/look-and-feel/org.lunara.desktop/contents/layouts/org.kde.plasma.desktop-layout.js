@@ -25,7 +25,10 @@ tasks.reloadConfig();
 launcher.index = 0;
 tasks.index = 1;
 let tray = ensure("org.kde.plasma.systemtray");
-let clock = ensure("org.kde.plasma.digitalclock");
+let clock = ensure("org.lunara.clock");
+if (!clock) throw new Error("Lunara Clock failed to load");
+let upstreamClock = panel.widgets().find(w => w.type === "org.kde.plasma.digitalclock");
+if (upstreamClock) upstreamClock.remove();
 // The system tray stores its settings in an internal containment.
 let trayId = Number(tray.readConfig("SystrayContainmentId", 0));
 if (trayId > 0) {
@@ -37,14 +40,6 @@ if (trayId > 0) {
         inner.reloadConfig();
     }
 }
-clock.currentConfigGroup = ["Appearance"];
-clock.writeConfig("showDate", true);
-clock.writeConfig("dateFormat", "shortDate");
-clock.writeConfig("autoFontAndSize", false);
-clock.writeConfig("fontFamily", "Noto Sans");
-clock.writeConfig("fontSize", 10);
-clock.writeConfig("boldText", false);
-clock.reloadConfig();
 tray.index = panel.widgets().length - 1;
 clock.index = panel.widgets().length - 1;
 print("Lunara panel configured");

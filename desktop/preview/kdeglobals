@@ -3,6 +3,7 @@ font=Noto Sans,10,-1,5,50,0,0,0,0,0
 ColorScheme=LunaraDark
 
 [KDE]
+AnimationDurationFactor=0.85
 LookAndFeelPackage=org.lunara.desktop
 
 [Icons]

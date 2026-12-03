@@ -1,0 +1,4 @@
+[Icon Theme]
+Name=Lunara Cursor
+Comment=Moonlight pointers with blue accents
+Inherits=breeze_cursors,Breeze_Snow,Adwaita

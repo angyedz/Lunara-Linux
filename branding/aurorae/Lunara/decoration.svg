@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="54" height="166" viewBox="0 0 54 166"><g transform="translate(0 0)" fill="#252c36">
+<rect id="decoration-center" x="9" y="9" width="32" height="32"/>
+<rect id="decoration-top" x="9" y="0" width="32" height="9"/>
+<rect id="decoration-left" x="0" y="9" width="9" height="32"/>
+<rect id="decoration-right" x="41" y="9" width="9" height="32"/>
+<rect id="decoration-bottom" x="9" y="41" width="32" height="9"/>
+<path id="decoration-topleft" d="M9 0V9H0A9 9 0 0 1 9 0Z"/>
+<path id="decoration-topright" d="M41 0A9 9 0 0 1 50 9H41Z"/>
+<rect id="decoration-bottomleft" x="0" y="41" width="9" height="9"/>
+<rect id="decoration-bottomright" x="41" y="41" width="9" height="9"/>
+</g><g transform="translate(0 54)" fill="#1b2028">
+<rect id="decoration-inactive-center" x="9" y="9" width="32" height="32"/>
+<rect id="decoration-inactive-top" x="9" y="0" width="32" height="9"/>
+<rect id="decoration-inactive-left" x="0" y="9" width="9" height="32"/>
+<rect id="decoration-inactive-right" x="41" y="9" width="9" height="32"/>
+<rect id="decoration-inactive-bottom" x="9" y="41" width="32" height="9"/>
+<path id="decoration-inactive-topleft" d="M9 0V9H0A9 9 0 0 1 9 0Z"/>
+<path id="decoration-inactive-topright" d="M41 0A9 9 0 0 1 50 9H41Z"/>
+<rect id="decoration-inactive-bottomleft" x="0" y="41" width="9" height="9"/>
+<rect id="decoration-inactive-bottomright" x="41" y="41" width="9" height="9"/>
+</g><rect id="decoration-maximized-center" x="0" y="110" width="50" height="24" fill="#252c36"/><rect id="decoration-maximized-inactive-center" x="0" y="138" width="50" height="24" fill="#1b2028"/></svg>
