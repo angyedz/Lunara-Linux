@@ -1,8 +1,9 @@
 [General]
+font=Noto Sans,10,-1,5,50,0,0,0,0,0
 ColorScheme=LunaraDark
 
 [KDE]
-LookAndFeelPackage=org.kde.breezedark.desktop
+LookAndFeelPackage=org.lunara.desktop
 
 [Icons]
 Theme=Lunara

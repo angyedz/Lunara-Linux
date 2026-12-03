@@ -18,9 +18,16 @@ xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id #'
 if xrandr | grep -q '^[[:space:]]*1280x800[[:space:]]'; then
     xrandr -s 1280x800 || true
 fi
+# Apply appearance without erasing any existing desktop containments.
+plasma-apply-lookandfeel -a org.lunara.desktop
+plasma-apply-desktoptheme lunara
 plasma-apply-colorscheme LunaraDark
 plasma-apply-wallpaperimage /usr/share/lunara/wallpaper.png
 kwriteconfig6 --file kdeglobals --group Icons --key Theme Lunara
+layout=/usr/share/plasma/look-and-feel/org.lunara.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
+dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript string:"$(cat "$layout")"
+[[ "$(kreadconfig6 --file plasmarc --group Theme --key name)" == lunara ]]
+[[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" == Lunara ]]
 sleep 5
 mkdir -p "$HOME/.cache"
 printf 'x11\n' > "$HOME/.cache/lunara-desktop-ready"

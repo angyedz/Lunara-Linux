@@ -22,6 +22,15 @@ install -Dm644 "$repo/branding/icons/index.theme" "$root/usr/share/icons/Lunara/
 for icon in "$repo"/branding/icons/scalable/apps/*.svg; do
     install -Dm644 "$icon" "$root/usr/share/icons/Lunara/scalable/apps/$(basename "$icon")"
 done
+# Native Plasma styles and the global look-and-feel package.
+for package in desktoptheme/lunara look-and-feel/org.lunara.desktop; do
+    while IFS= read -r -d '' asset; do
+        relative="${asset#"$repo/branding/plasma/"}"
+        install -Dm644 "$asset" "$root/usr/share/plasma/$relative"
+    done < <(find "$repo/branding/plasma/$package" -type f -print0)
+done
+install -Dm644 "$here/plasmarc" "$root/etc/xdg/plasmarc"
+install -Dm644 "$here/kwinrc" "$root/etc/xdg/kwinrc"
 test -x "$repo/build/settings/lunara-settings"
 install -Dm755 "$repo/build/settings/lunara-settings" "$root/usr/bin/lunara-settings"
 install -Dm644 "$repo/desktop/settings/org.lunara.Settings.desktop" "$root/usr/share/applications/org.lunara.Settings.desktop"

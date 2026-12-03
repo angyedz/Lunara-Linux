@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="54" height="96" viewBox="0 0 54 96">
+<g transform="translate(0 0)">
+<rect id="center" x="9" y="9" width="24" height="24" fill="#1b2028" opacity="0.88"/>
+<rect id="top" x="9" y="0" width="24" height="9" fill="#1b2028" opacity="0.88"/>
+<rect id="bottom" x="9" y="33" width="24" height="9" fill="#1b2028" opacity="0.88"/>
+<rect id="left" x="0" y="9" width="9" height="24" fill="#1b2028" opacity="0.88"/>
+<rect id="right" x="33" y="9" width="9" height="24" fill="#1b2028" opacity="0.88"/>
+<path id="topleft" transform="translate(0 0)" d="M9 0V9H0A9 9 0 0 1 9 0Z" fill="#1b2028" opacity="0.88"/>
+<path id="topright" transform="translate(33 0)" d="M0 0A9 9 0 0 1 9 9H0Z" fill="#1b2028" opacity="0.88"/>
+<path id="bottomright" transform="translate(33 33)" d="M0 0H9A9 9 0 0 1 0 9Z" fill="#1b2028" opacity="0.88"/>
+<path id="bottomleft" transform="translate(0 33)" d="M0 0H9V9A9 9 0 0 1 0 0Z" fill="#1b2028" opacity="0.88"/>
+</g>
+<g transform="translate(0 46)">
+<rect id="mask-center" x="9" y="9" width="24" height="24" fill="#000000" opacity="1"/>
+<rect id="mask-top" x="9" y="0" width="24" height="9" fill="#000000" opacity="1"/>
+<rect id="mask-bottom" x="9" y="33" width="24" height="9" fill="#000000" opacity="1"/>
+<rect id="mask-left" x="0" y="9" width="9" height="24" fill="#000000" opacity="1"/>
+<rect id="mask-right" x="33" y="9" width="9" height="24" fill="#000000" opacity="1"/>
+<path id="mask-topleft" transform="translate(0 0)" d="M9 0V9H0A9 9 0 0 1 9 0Z" fill="#000000" opacity="1"/>
+<path id="mask-topright" transform="translate(33 0)" d="M0 0A9 9 0 0 1 9 9H0Z" fill="#000000" opacity="1"/>
+<path id="mask-bottomright" transform="translate(33 33)" d="M0 0H9A9 9 0 0 1 0 9Z" fill="#000000" opacity="1"/>
+<path id="mask-bottomleft" transform="translate(0 33)" d="M0 0H9V9A9 9 0 0 1 0 0Z" fill="#000000" opacity="1"/>
+</g>
+<rect id="hint-stretch-borders" x="44" y="0" width="1" height="1" fill="#000" opacity="1"/>
+<rect id="hint-top-margin" x="44" y="3" width="1" height="6" fill="#000" opacity="1"/>
+<rect id="hint-bottom-margin" x="46" y="3" width="1" height="6" fill="#000" opacity="1"/>
+<rect id="hint-left-margin" x="0" y="90" width="6" height="1" fill="#000" opacity="1"/>
+<rect id="hint-right-margin" x="8" y="90" width="6" height="1" fill="#000" opacity="1"/>
+</svg>

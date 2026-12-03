@@ -1,0 +1,16 @@
+{
+  "KPlugin": {
+    "Id": "org.lunara.desktop",
+    "Name": "Lunara Dark",
+    "Description": "The Lunara desktop appearance",
+    "Version": "0.2.0",
+    "Authors": [
+      {
+        "Name": "Lunara Linux"
+      }
+    ],
+    "Category": "Plasma Look And Feel"
+  },
+  "X-KDE-PluginInfo-Name": "org.lunara.desktop",
+  "KPackageStructure": "Plasma/LookAndFeel"
+}

@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "lunara",
+    "Name": "Lunara",
+    "Description": "Graphite surfaces and moonlight blue accents",
+    "Version": "0.2.0",
+    "Authors": [
+      {
+        "Name": "Lunara Linux"
+      }
+    ]
+  },
+  "X-Plasma-API": "5.0"
+}

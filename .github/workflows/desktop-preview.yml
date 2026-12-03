@@ -31,9 +31,21 @@ jobs:
           python3 -m py_compile tests/desktop-preview.py
       - name: Compile Lunara Settings against Ubuntu 26.04 Qt
         run: |
+          mkdir -p build/settings build/branding
           docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 bash -ec 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev && cmake -S desktop/settings -B build/settings -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build/settings'
-          mkdir -p build/branding
           rsvg-convert branding/wallpaper.svg -o build/branding/wallpaper.png
+      - name: Check Plasma theme assets
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, xml.etree.ElementTree as ET
+          root = pathlib.Path('branding/plasma')
+          for path in root.rglob('metadata.json'):
+              json.loads(path.read_text())
+          required = {'center','top','bottom','left','right','topleft','topright','bottomleft','bottomright'}
+          for path in root.rglob('*.svg'):
+              ids = {e.attrib.get('id') for e in ET.parse(path).iter()}
+              assert required <= ids, str(path)
+          PY
       - name: Build actual desktop live ISO
         run: |
           mkdir -p dist
