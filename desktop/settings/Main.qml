@@ -199,7 +199,6 @@ L.AppWindow {
                 L.SectionHeading { Layout.fillWidth:true; title:window.current.title; description:window.current.description }
                 L.Card {
                     glass:true
-                    glass:true
                     Layout.fillWidth:true
                     visible:window.page==="appearance"
                     ColumnLayout {
