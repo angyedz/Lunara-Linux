@@ -11,8 +11,8 @@ PlasmoidItem {
     property int monthOffset: 0
     readonly property date shownMonth: new Date(now.getFullYear(), now.getMonth() + monthOffset, 1)
     preferredRepresentation: compactRepresentation
-    toolTipMainText: Qt.formatDate(now, Qt.DefaultLocaleLongDate)
-    toolTipSubText: Qt.formatTime(now, Qt.DefaultLocaleShortDate)
+    toolTipMainText: Qt.locale().toString(now, Locale.LongFormat)
+    toolTipSubText: Qt.formatTime(now, 'HH:mm')
     Timer {
         interval: 1000
         repeat: true
@@ -26,7 +26,7 @@ PlasmoidItem {
         Layout.minimumWidth: Layout.preferredWidth
         Layout.fillHeight: true
         hoverEnabled: true
-        Accessible.name: Qt.formatDateTime(root.now, Qt.DefaultLocaleLongDate)
+        Accessible.name: Qt.locale().toString(root.now, Locale.LongFormat)
         onClicked: {
             root.monthOffset = 0
             root.expanded = !root.expanded
@@ -46,14 +46,14 @@ PlasmoidItem {
             spacing: 0
             PC.Label {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: Qt.formatTime(root.now, Qt.DefaultLocaleShortDate)
+                text: Qt.formatTime(root.now, 'HH:mm')
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
                 color: "#edf2f8"
             }
             PC.Label {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: Qt.formatDate(root.now, Qt.DefaultLocaleShortDate)
+                text: Qt.formatDate(root.now, 'dd MMM yyyy')
                 font.pixelSize: 10
                 color: "#b3bfce"
             }
