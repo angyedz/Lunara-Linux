@@ -47,10 +47,13 @@ Item {
             verify(L.Theme.dark)
             compare(window.palette.window, L.Theme.window)
             compare(window.palette.highlight, L.Theme.accent)
-            const darkWindow = window.palette.window
+            const darkWindow = window.palette.window.toString()
+            compare(darkWindow, "#1b2028")
             L.Theme.mode = "light"
             verify(!L.Theme.dark)
-            verify(window.palette.window !== darkWindow)
+            tryCompare(window.palette, "window", L.Theme.window)
+            compare(window.palette.window.toString(), "#f1f3f6")
+            verify(window.palette.window.toString() !== darkWindow)
             compare(window.palette.windowText, L.Theme.text)
         }
 
