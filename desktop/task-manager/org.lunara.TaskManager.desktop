@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Lunara Task Manager
+Exec=lunara-task-manager
+Icon=org.lunara.TaskManager
+Terminal=false
+Categories=System;Monitor;

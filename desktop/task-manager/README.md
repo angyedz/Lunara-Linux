@@ -1,0 +1,2 @@
+# Lunara Task Manager
+Real CPU sampling from /proc/stat, available memory from /proc/meminfo, root filesystem capacity via QStorageInfo and process data via procps. Search by name/PID, sort by CPU/RSS/name, pause and manual refresh. Per-process CPU is explicitly lifetime average. Read-only initial version; process termination and per-process interval sampling are not yet implemented.\n

@@ -1,0 +1,34 @@
+name: Lunara Task Manager
+on:
+  push:
+    branches: ['apps/task-manager']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: xcb
+      QT_QUICK_BACKEND: software
+      LANG: C.UTF-8
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtqml xvfb xauth libgl1-mesa-dri procps fonts-dejavu-core
+      - uses: actions/checkout@v6
+      - run: |
+          cmake -S desktop/task-manager -B build/task-manager -G Ninja
+          cmake --build build/task-manager
+          ctest --test-dir build/task-manager --output-on-failure
+      - run: |
+          mkdir -p dist
+          xvfb-run -a build/task-manager/lunara-task-manager --screenshot dist/task-manager.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lunara-task-manager
+          path: dist/task-manager.png
+          if-no-files-found: error
