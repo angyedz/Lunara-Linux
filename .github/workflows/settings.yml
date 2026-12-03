@@ -1,0 +1,44 @@
+name: Lunara Settings
+
+on:
+  push:
+    branches: ['apps/settings']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  settings:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 20
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      QT_QPA_PLATFORM: xcb
+      QT_QUICK_BACKEND: software
+      LANG: C.UTF-8
+    steps:
+      - name: Install Qt and real KDE modules
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtqml xvfb xauth libgl1-mesa-dri kde-cli-tools plasma-desktop plasma-workspace kscreen plasma-pa plasma-nm dbus
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Compile
+        run: |
+          cmake -S desktop/settings -B build/settings -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/settings
+      - name: Verify actual installed settings modules and backend
+        run: xvfb-run -a dbus-run-session -- ctest --test-dir build/settings --output-on-failure
+      - name: Capture running Settings app
+        run: |
+          mkdir -p dist/settings
+          xvfb-run -a dbus-run-session -- build/settings/lunara-settings --screenshot dist/settings/settings.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lunara-settings-preview
+          path: dist/settings/settings.png
+          if-no-files-found: error
+          retention-days: 7

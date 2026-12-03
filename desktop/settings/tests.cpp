@@ -1,0 +1,31 @@
+#include "backend.h"
+#include <QtTest>
+
+class SettingsTests : public QObject {
+    Q_OBJECT
+private slots:
+    void parsesOnlyModuleIds() {
+        QCOMPARE(SettingsBackend::parseModules(
+            QStringLiteral("Available modules:\n  kcm_colors - Colors\n"
+                           " kcm_kscreen     - Displays\n kcm_colors - Duplicate\n"
+                           "warning: ignored\n --evil - Not a module\n")),
+                 (QStringList{QStringLiteral("kcm_colors"), QStringLiteral("kcm_kscreen")}));
+    }
+    void reportsSystemInfo() {
+        SettingsBackend backend;
+        QVERIFY(!backend.operatingSystem().isEmpty());
+        QVERIFY(!backend.kernel().isEmpty());
+        QVERIFY(!backend.architecture().isEmpty());
+        QVERIFY(!backend.openModule(QStringLiteral("unknown")));
+        QVERIFY(!backend.error().isEmpty());
+    }
+    void discoversActualKdeModules() {
+        SettingsBackend backend;
+        backend.refresh();
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.loading(), 12000);
+        QVERIFY2(backend.modules().contains(QStringLiteral("kcm_colors")),
+                 qPrintable(backend.error() + backend.modules().join(QLatin1Char(' '))));
+    }
+};
+QTEST_GUILESS_MAIN(SettingsTests)
+#include "tests.moc"
