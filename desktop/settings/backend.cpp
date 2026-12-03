@@ -3,9 +3,27 @@
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QTimer>
+#include <QFile>
+#include <QDir>
+#include <QSettings>
+#include <QStorageInfo>
+#include <QThread>
 
 SettingsBackend::SettingsBackend(QObject *parent) : QObject(parent)
 {
+    connect(&m_appearance, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
+        m_applying = false;
+        if (code != 0 || status != QProcess::NormalExit)
+            m_appearanceError = tr("Could not apply the color scheme.");
+        emit appearanceChanged();
+    });
+    connect(&m_appearance, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            m_applying = false;
+            m_appearanceError = tr("The Plasma color scheme tool could not start.");
+            emit appearanceChanged();
+        }
+    });
     connect(&m_discovery, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
         if (status == QProcess::NormalExit && code == 0) {
             m_modules = parseModules(QString::fromUtf8(m_discovery.readAllStandardOutput()));
@@ -97,4 +115,67 @@ bool SettingsBackend::openModule(const QString &id)
     }
     setError({});
     return true;
+}
+
+namespace {
+QString readText(const QString &path) {
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+}
+QString gib(qint64 bytes) { return QString::number(double(bytes) / 1073741824.0, 'f', 1) + " GiB"; }
+}
+QString SettingsBackend::deviceName() const { return QSysInfo::machineHostName(); }
+QString SettingsBackend::processor() const {
+    const QRegularExpression pattern(QStringLiteral("^model name\\s*:\\s*(.+)$"), QRegularExpression::MultilineOption);
+    const auto match = pattern.match(readText("/proc/cpuinfo"));
+    const QString name = match.hasMatch() ? match.captured(1).trimmed() : architecture();
+    const int threads = QThread::idealThreadCount();
+    return threads > 0 ? tr("%1 · %2 logical CPUs").arg(name).arg(threads) : name;
+}
+QString SettingsBackend::ram() const {
+    const auto match = QRegularExpression(QStringLiteral("^MemTotal:\\s*(\\d+)"), QRegularExpression::MultilineOption).match(readText("/proc/meminfo"));
+    return match.hasMatch() ? gib(match.captured(1).toLongLong()*1024) : tr("Unavailable");
+}
+QString SettingsBackend::storage() const {
+    const auto disk = QStorageInfo::root();
+    if (!disk.isReady() || disk.bytesTotal() <= 0 || disk.bytesAvailable() < 0) return tr("Unavailable");
+    return tr("%1 / %2").arg(gib(disk.bytesTotal()-disk.bytesAvailable()), gib(disk.bytesTotal()));
+}
+QString SettingsBackend::sessionType() const {
+    const auto session = qEnvironmentVariable("XDG_SESSION_TYPE");
+    return session.isEmpty() ? tr("Unavailable") : session;
+}
+QStringList SettingsBackend::schemes() const {
+    QStringList result;
+    for (const QString &name : {QStringLiteral("LunaraDark"), QStringLiteral("BreezeDark"), QStringLiteral("BreezeLight")}) {
+        if (!QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                                   "color-schemes/" + name + ".colors").isEmpty())
+            result.append(name);
+    }
+    return result;
+}
+QString SettingsBackend::currentScheme() const {
+    const auto dirs = QStandardPaths::standardLocations(QStandardPaths::GenericConfigLocation);
+    for (const auto &dir : dirs) {
+        QSettings cfg(dir + "/kdeglobals", QSettings::IniFormat);
+        const auto value = cfg.value("General/ColorScheme").toString();
+        if (!value.isEmpty()) return value;
+    }
+    return {};
+}
+void SettingsBackend::applyScheme(const QString &name) {
+    if (m_applying) return;
+    m_appearanceError.clear();
+    const auto program = QStandardPaths::findExecutable("plasma-apply-colorscheme");
+    if (program.isEmpty() || !schemes().contains(name)) {
+        m_appearanceError = tr("This color scheme or the Plasma configuration tool is unavailable.");
+        emit appearanceChanged();
+        return;
+    }
+    m_applying = true;
+    emit appearanceChanged();
+    m_appearance.start(program, {name});
+    QTimer::singleShot(10000, this, [this] {
+        if (m_applying && m_appearance.state() != QProcess::NotRunning) m_appearance.kill();
+    });
 }

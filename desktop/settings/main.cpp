@@ -20,6 +20,10 @@ int main(int argc, char **argv)
     parser.addHelpOption();
     parser.addOption({QStringLiteral("screenshot"), QStringLiteral("Capture the actual app"),
                       QStringLiteral("file")});
+    parser.addOption({QStringLiteral("page"), QStringLiteral("Initial settings page"),
+                      QStringLiteral("id"), QStringLiteral("appearance")});
+    parser.addOption({QStringLiteral("theme"), QStringLiteral("Application preview: system, dark or light"),
+                      QStringLiteral("mode"), QStringLiteral("system")});
     parser.process(app);
     SettingsBackend backend;
     QQmlApplicationEngine engine;
@@ -28,6 +32,8 @@ int main(int argc, char **argv)
         [&warnings](const QList<QQmlError> &list) { warnings |= !list.isEmpty(); });
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     engine.rootContext()->setContextProperty(QStringLiteral("settingsBackend"), &backend);
+    engine.setInitialProperties({{QStringLiteral("initialPage"), parser.value(QStringLiteral("page"))},
+                                 {QStringLiteral("initialTheme"), parser.value(QStringLiteral("theme"))}});
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty()) return 1;
     backend.refresh();

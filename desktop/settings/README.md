@@ -13,3 +13,5 @@ build/settings/lunara-settings
 ```
 
 See [product principles](../../docs/product-principles.md). The CI installs actual KDE modules, tests discovery, and captures the running Settings application under X11. The tests do not alter host preferences.
+
+The refreshed application has grouped icon navigation, search, direct system color-scheme selection and a native About page using actual Linux/Qt hardware and OS information. Other advanced sections launch the discovered KDE modules; they are not yet embedded. The system filesystem figure is not total physical disk capacity. CI captures dark appearance, dark About and light About without changing host settings.

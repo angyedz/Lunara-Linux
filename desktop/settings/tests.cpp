@@ -16,6 +16,12 @@ private slots:
         QVERIFY(!backend.operatingSystem().isEmpty());
         QVERIFY(!backend.kernel().isEmpty());
         QVERIFY(!backend.architecture().isEmpty());
+        QVERIFY(!backend.deviceName().isEmpty());
+        QVERIFY(!backend.processor().isEmpty());
+        QVERIFY(!backend.ram().isEmpty());
+        QVERIFY(!backend.storage().isEmpty());
+        backend.applyScheme(QStringLiteral("--invalid"));
+        QVERIFY(!backend.appearanceError().isEmpty());
         QVERIFY(!backend.openModule(QStringLiteral("unknown")));
         QVERIFY(!backend.error().isEmpty());
     }
