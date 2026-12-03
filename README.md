@@ -19,6 +19,6 @@ make test
 
 The build requires root for bootstrapping the root filesystem. Output is written to `dist/`: ISO, SHA-256 checksum and installed package manifest. Builds use signed Ubuntu repositories and can change as upstream updates are published.
 
-GitHub Actions runs the build and boot checks. Development images are not installers and do not support Secure Boot at this stage.
+GitHub Actions runs the build and separate BIOS/UEFI boot checks. Only images that pass both checks are uploaded as `lunara-amd64`; a failed boot check may produce a clearly named `lunara-amd64-unverified` artifact for debugging. QEMU serial logs are streamed to the job and saved in `dist/`. If `dist/` was created by an older root-only build, make it writable by your build user before running tests. Development images are not installers and do not support Secure Boot at this stage.
 
 See [architecture](docs/architecture.md) for design and implementation boundaries.

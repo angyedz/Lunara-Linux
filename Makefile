@@ -1,6 +1,7 @@
 .PHONY: iso test check
 
 iso:
+	mkdir -p dist
 	sudo bash scripts/build-iso.sh
 
 check:
