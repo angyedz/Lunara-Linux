@@ -95,8 +95,9 @@ Item {
             action.enabled = true
             field.text = ""
             field.forceActiveFocus()
-            keyClicks("Lunara")
-            compare(field.text, "Lunara")
+            for (const letter of "lunara")
+                keyClick(letter)
+            compare(field.text, "lunara")
         }
 
         function test_slider_keyboard() {
