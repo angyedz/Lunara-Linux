@@ -38,7 +38,7 @@ int main(int argc, char **argv)
         if (!window) return 1;
         auto *timer = new QTimer(&app);
         timer->setInterval(200);
-        QObject::connect(timer, &QTimer::timeout, &app, [&] {
+        QObject::connect(timer, &QTimer::timeout, &app, [&, timer, path, window] {
             if (backend.loading()) return;
             timer->stop();
             QTimer::singleShot(500, &app, [&, path, window] {

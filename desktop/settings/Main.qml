@@ -23,6 +23,11 @@ L.AppWindow {
                    {title: qsTr("Sound"), id: "kcm_pulseaudio"},
                    {title: qsTr("Keyboard"), id: "kcm_keyboard"},
                    {title: qsTr("Mouse"), id: "kcm_mouse"}]},
+        {title: qsTr("Workspace"), description: qsTr("Desktop behavior and windows"),
+         entries: [{title: qsTr("Desktop effects"), id: "kcm_kwin_effects"},
+                   {title: qsTr("Window decorations"), id: "kcm_kwindecoration"},
+                   {title: qsTr("Power management"), id: "kcm_powerdevilprofilesconfig"},
+                   {title: qsTr("Autostart"), id: "kcm_autostart"}]},
         {title: qsTr("Connections"), description: qsTr("Network connections"),
          entries: [{title: qsTr("Network connections"), id: "kcm_networkmanagement"}]},
         {title: qsTr("About"), description: qsTr("Information about this computer"), entries: []}
@@ -83,7 +88,7 @@ L.AppWindow {
                 }
                 L.Card {
                     Layout.fillWidth: true
-                    visible: window.page !== 3
+                    visible: window.page !== 4
                     ColumnLayout {
                         width: parent.width
                         spacing: L.Theme.spacing
@@ -111,7 +116,7 @@ L.AppWindow {
                 }
                 L.Card {
                     Layout.fillWidth: true
-                    visible: window.page === 3
+                    visible: window.page === 4
                     ColumnLayout {
                         width: parent.width
                         spacing: L.Theme.spacing
@@ -139,13 +144,13 @@ L.AppWindow {
                 }
                 Label {
                     Layout.fillWidth: true
-                    visible: window.page !== 3 && settingsBackend.error.length > 0
+                    visible: window.page !== 4 && settingsBackend.error.length > 0
                     text: settingsBackend.error
                     color: L.Theme.secondaryText
                     wrapMode: Text.WordWrap
                 }
                 L.ActionButton {
-                    visible: window.page !== 3
+                    visible: window.page !== 4
                     text: qsTr("Refresh available settings")
                     enabled: !settingsBackend.loading
                     onClicked: settingsBackend.refresh()
