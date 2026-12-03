@@ -146,11 +146,21 @@ L.AppWindow {
                                         onClicked:window.selectPage(modelData.id)
                                         Accessible.name:modelData.title
                                         background:Rectangle {
-                                            radius:8
-                                            color:nav.highlighted ? L.Theme.accent : nav.hovered ? L.Theme.field : "transparent"
-                                            border.width:nav.visualFocus ? 1 : 0
-                                            border.color:L.Theme.text
-                                            Behavior on color { ColorAnimation { duration:100 } }
+                                            radius:9
+                                            color:nav.highlighted ? L.Theme.selectedSurface : nav.hovered ? L.Theme.hoverSurface : "transparent"
+                                            border.width:nav.highlighted || nav.visualFocus ? 1 : 0
+                                            border.color:nav.highlighted ? L.Theme.selectedBorder : L.Theme.text
+                                            Behavior on color { ColorAnimation { duration:120 } }
+                                            Rectangle {
+                                                anchors.left:parent.left
+                                                anchors.leftMargin:1
+                                                anchors.verticalCenter:parent.verticalCenter
+                                                width:3
+                                                height:19
+                                                radius:2
+                                                color:L.Theme.accent
+                                                visible:nav.highlighted
+                                            }
                                         }
                                         contentItem:RowLayout {
                                             spacing:10
@@ -188,6 +198,7 @@ L.AppWindow {
                 spacing:16
                 L.SectionHeading { Layout.fillWidth:true; title:window.current.title; description:window.current.description }
                 L.Card {
+                    glass:true
                     glass:true
                     Layout.fillWidth:true
                     visible:window.page==="appearance"
@@ -239,6 +250,7 @@ L.AppWindow {
                     }
                 }
                 L.Card {
+                    glass:true
                     Layout.fillWidth:true
                     visible:window.page==="about"
                     RowLayout {
@@ -266,6 +278,7 @@ L.AppWindow {
                     }
                 }
                 L.Card {
+                    glass:true
                     Layout.fillWidth:true
                     visible:window.page==="about"
                     ColumnLayout {
@@ -290,6 +303,7 @@ L.AppWindow {
                     }
                 }
                 L.Card {
+                    glass:true
                     Layout.fillWidth:true
                     visible:window.current.items.length>0
                     ColumnLayout {
