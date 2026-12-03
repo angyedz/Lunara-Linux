@@ -23,12 +23,12 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin mtools qemu-system-x86 python3 make librsvg2-bin x11-apps
+          sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin mtools qemu-system-x86 python3 python3-pil make librsvg2-bin x11-apps
       - name: Check preview scripts
         run: |
           make check
           for script in desktop/preview/*.sh; do bash -n "$script"; done
-          python3 -m py_compile tests/desktop-preview.py
+          python3 -m py_compile tests/desktop-preview.py desktop/preview/verify-x11.py
       - name: Compile Lunara Settings against Ubuntu 26.04 Qt
         run: |
           mkdir -p build/settings build/branding
@@ -60,7 +60,7 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS
       - name: Boot KDE X11 in QEMU and capture screen
-        timeout-minutes: 10
+        timeout-minutes: 14
         run: python3 -u tests/desktop-preview.py dist/lunara-amd64.iso dist/preview
       - name: Upload real desktop screenshot
         uses: actions/upload-artifact@v4
@@ -79,5 +79,7 @@ jobs:
           path: |
             dist/preview/*.log
             dist/preview/diagnostic.png
+            dist/preview/desktop.png
+            dist/preview/settings.png
           if-no-files-found: ignore
           retention-days: 7

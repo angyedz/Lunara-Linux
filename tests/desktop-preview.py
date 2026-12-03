@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from PIL import Image, ImageChops
 
 
 def command(stream, name, arguments=None):
@@ -39,6 +40,39 @@ def capture(qmp, destination):
         raise RuntimeError("QEMU did not produce an image")
 
 
+def assert_visible_changes(desktop, settings):
+    with Image.open(desktop) as a, Image.open(settings) as b:
+        a, b = a.convert("RGB"), b.convert("RGB")
+        if a.size != b.size:
+            raise RuntimeError("Desktop and Settings dimensions differ")
+        diff = ImageChops.difference(a, b)
+        # Ignore cursor movements and minor animation noise. A real application
+        # window should change a significant area of the framebuffer.
+        changed = sum(1 for pixel in diff.getdata() if max(pixel) >= 20)
+        ratio = changed / (a.width * a.height)
+        print(f"Settings changed {ratio:.1%} of desktop pixels", flush=True)
+        if ratio < 0.05:
+            raise RuntimeError("Settings is not visibly rendered: screenshot difference below 5%")
+
+def assert_panel_rendered(desktop, wallpaper):
+    with Image.open(desktop) as a, Image.open(wallpaper) as b:
+        a, b = a.convert("RGB"), b.convert("RGB")
+        # Plasma wallpaper may be stretched, cropped or fit; compare the bottom
+        # strip against all common scaling modes to reject wallpaper-only frames.
+        from PIL import ImageOps
+        candidates = [b.resize(a.size), ImageOps.fit(b, a.size), ImageOps.pad(b, a.size)]
+        box = (0, a.height - max(24, int(a.height * .04)), a.width, a.height)
+        strip = a.crop(box)
+        # A visible dock should have a nontrivial amount of changed pixels
+        # including the app icons. Window mapping is also checked in the guest.
+        ratios = []
+        for image in candidates:
+            diff = ImageChops.difference(strip, image.crop(box))
+            ratios.append(sum(1 for p in diff.getdata() if max(p) >= 25) / (strip.width * strip.height))
+        print(f"Panel strip differs from wallpaper by at least {min(ratios):.1%}", flush=True)
+        if min(ratios) < 0.035:
+            raise RuntimeError("Desktop framebuffer appears to contain only wallpaper")
+
 def main():
     iso = Path(sys.argv[1]).resolve(strict=True)
     output = Path(sys.argv[2]).resolve()
@@ -59,7 +93,7 @@ def main():
         with (output / "qemu.log").open("wb") as errors:
             vm = subprocess.Popen(cmd, stdout=errors, stderr=subprocess.STDOUT)
             try:
-                deadline = time.monotonic() + 480
+                deadline = time.monotonic() + 720
                 desktop_captured = False
                 while time.monotonic() < deadline:
                     if vm.poll() is not None:
@@ -68,10 +102,12 @@ def main():
                     if not desktop_captured and b"LUNARA_DESKTOP_READY" in serial:
                         time.sleep(3)
                         capture(qmp, output / "desktop.png")
+                        assert_panel_rendered(output / "desktop.png", Path("build/branding/wallpaper.png"))
                         print("Captured live KDE X11 desktop framebuffer", flush=True)
                         desktop_captured = True
                     if desktop_captured and b"LUNARA_SETTINGS_READY" in serial:
                         capture(qmp, output / "settings.png")
+                        assert_visible_changes(output / "desktop.png", output / "settings.png")
                         print("Captured live Lunara Settings inside QEMU", flush=True)
                         return
                     if b"LUNARA_DESKTOP_FAILED" in serial:

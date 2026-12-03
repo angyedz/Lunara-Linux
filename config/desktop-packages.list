@@ -33,3 +33,5 @@ qml6-module-qtqml-workerscript
 qml6-module-qtqml
 libqt6quickcontrols2-6
 kwin-style-aurorae
+python3
+wmctrl

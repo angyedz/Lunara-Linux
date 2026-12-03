@@ -1,26 +1,37 @@
 #!/bin/bash
 set -euo pipefail
+cache=/home/lunara/.cache
+diagnostics() {
+    for log in "$cache/lunara-session-preview.log" "$cache/lunara-settings-preview.log"; do
+        if [[ -f "$log" ]]; then echo "=== $log ==="; tail -100 "$log"; fi
+    done
+    journalctl -b --no-pager -n 100 _UID="$(id -u lunara)" || true
+}
+trap 'diagnostics' EXIT
 for attempt in {1..180}; do
-    if [[ -f /home/lunara/.cache/lunara-desktop-ready ]] &&
+    if [[ -f "$cache/lunara-preview-failed" ]]; then break; fi
+    if [[ -f "$cache/lunara-desktop-ready" ]] &&
        pgrep -u lunara -x kwin_x11 >/dev/null &&
        pgrep -u lunara -x plasmashell >/dev/null; then
         echo LUNARA_DESKTOP_READY
         for wait in {1..90}; do
-            if [[ -f /home/lunara/.cache/lunara-settings-ready ]] &&
+            if [[ -f "$cache/lunara-preview-failed" ]]; then break; fi
+            if [[ -f "$cache/lunara-settings-ready" ]] &&
                pgrep -u lunara -x lunara-settings >/dev/null; then
+                diagnostics
+                trap - EXIT
                 echo LUNARA_SETTINGS_READY
                 exit 0
             fi
             sleep 2
         done
-        cat /home/lunara/.cache/lunara-settings-preview.log || true
-        echo LUNARA_DESKTOP_FAILED
-        exit 1
+        break
     fi
     sleep 2
 done
 systemctl status sddm --no-pager || true
 loginctl list-sessions --no-pager || true
-journalctl -b -u sddm --no-pager -n 60 || true
+diagnostics
+trap - EXIT
 echo LUNARA_DESKTOP_FAILED
 exit 1
