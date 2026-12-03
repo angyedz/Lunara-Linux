@@ -1,0 +1,48 @@
+name: Lunara UI
+
+on:
+  push:
+    branches: [main, 'ui/**']
+    paths:
+      - 'desktop/ui/**'
+      - '.github/workflows/ui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 15
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      QT_QPA_PLATFORM: xcb
+      QT_QUICK_BACKEND: software
+    steps:
+      - name: Install Ubuntu 26.04 Qt development tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtqml qml6-module-qttest xvfb xauth libgl1-mesa-dri
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure and compile
+        run: |
+          cmake -S desktop/ui -B build/ui -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ui
+      - name: Test controls on X11
+        run: xvfb-run -a ctest --test-dir build/ui --output-on-failure
+      - name: Capture actual gallery
+        run: |
+          mkdir -p dist/ui
+          xvfb-run -a build/ui/lunara-ui-gallery --theme dark --screenshot dist/ui/dark.png
+          xvfb-run -a build/ui/lunara-ui-gallery --theme light --screenshot dist/ui/light.png
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunara-ui-gallery
+          path: dist/ui/*.png
+          if-no-files-found: error
+          retention-days: 7

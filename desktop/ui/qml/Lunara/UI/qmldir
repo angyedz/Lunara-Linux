@@ -1,0 +1,6 @@
+module Lunara.UI
+singleton Theme 1.0 Theme.qml
+AppWindow 1.0 AppWindow.qml
+Card 1.0 Card.qml
+SectionHeading 1.0 SectionHeading.qml
+SettingRow 1.0 SettingRow.qml
