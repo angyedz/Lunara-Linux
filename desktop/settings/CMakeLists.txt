@@ -16,7 +16,9 @@ file(GLOB ui_files CONFIGURE_DEPENDS "${ui_dir}/Lunara/UI/*.qml")
 list(APPEND ui_files "${ui_dir}/Lunara/UI/qmldir")
 qt_add_resources(lunara-settings lunara_ui PREFIX "/qt/qml" BASE "${ui_dir}" FILES ${ui_files})
 file(GLOB settings_assets CONFIGURE_DEPENDS assets/*.svg)
-qt_add_resources(lunara-settings settings_qml PREFIX "/" FILES Main.qml ${settings_assets})
+qt_add_resources(lunara-settings settings_qml PREFIX "/"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}"
+    FILES Main.qml ${settings_assets})
 install(TARGETS lunara-settings RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES org.lunara.Settings.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 
