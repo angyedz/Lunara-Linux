@@ -12,7 +12,7 @@ ColumnLayout {
         Layout.fillWidth: true
         text: root.title
         color: Theme.text
-        font.pixelSize: 22
+        font.pixelSize: 28
         font.weight: Font.DemiBold
         wrapMode: Text.WordWrap
     }

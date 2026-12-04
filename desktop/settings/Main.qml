@@ -62,12 +62,56 @@ L.AppWindow {
         if (contentScroll.contentItem) contentScroll.contentItem.contentY=0
     }
 
+    component NavEntry: ItemDelegate {
+        id:nav
+        required property var modelData
+        Layout.fillWidth:true
+        visible:window.matches(modelData)
+        implicitHeight:36
+        leftPadding:10
+        rightPadding:8
+        topPadding:4
+        bottomPadding:4
+        highlighted:window.page===modelData.id
+        hoverEnabled:true
+        onClicked:window.selectPage(modelData.id)
+        Accessible.name:modelData.title
+        background:Rectangle {
+            radius:6
+            color:nav.highlighted ? L.Theme.selectedSurface : nav.hovered ? L.Theme.hoverSurface : "transparent"
+            border.width:nav.visualFocus ? 1 : 0
+            border.color:L.Theme.accent
+            Behavior on color { ColorAnimation { duration:120 } }
+            Rectangle {
+                anchors.left:parent.left
+                anchors.leftMargin:1
+                anchors.verticalCenter:parent.verticalCenter
+                width:3
+                height:19
+                radius:2
+                color:L.Theme.accent
+                visible:nav.highlighted
+            }
+        }
+        contentItem:RowLayout {
+            spacing:10
+            Rectangle {
+                Layout.preferredWidth:24
+                Layout.preferredHeight:24
+                radius:6
+                color:L.Theme.dark ? "transparent" : L.Theme.iconSurface
+                Image { anchors.centerIn:parent; width:17; height:17; source:"qrc:/assets/"+nav.modelData.id+".svg"; sourceSize.width:20; sourceSize.height:20 }
+            }
+            Label { Layout.fillWidth:true; text:nav.modelData.title; color:L.Theme.text; font.weight:nav.highlighted ? Font.Medium : Font.Normal; elide:Text.ElideRight }
+        }
+    }
+
     component GroupTitle: Label {
         color:L.Theme.secondaryText
         font.pixelSize:12
         font.weight:Font.Medium
-        topPadding:12
-        bottomPadding:4
+        topPadding:8
+        bottomPadding:2
     }
     component InfoCell: ColumnLayout {
         property string label
@@ -75,6 +119,53 @@ L.AppWindow {
         spacing:5
         Label { text:parent.label; color:L.Theme.secondaryText; font.pixelSize:12 }
         Label { Layout.fillWidth:true; text:parent.value; color:L.Theme.text; wrapMode:Text.Wrap; font.pixelSize:14 }
+    }
+    component InfoTile: L.Card {
+        id: tile
+        property string label
+        property string value
+        property string iconName
+        Layout.fillWidth:true
+        Layout.fillHeight:true
+        Layout.preferredWidth:0
+        Layout.minimumHeight:100
+        padding:16
+        glass:true
+        ColumnLayout {
+            width:parent.width
+            spacing:8
+            RowLayout {
+                Layout.fillWidth:true
+                spacing:8
+                Rectangle {
+                    Layout.preferredWidth:24
+                    Layout.preferredHeight:24
+                    radius:5
+                    color:L.Theme.dark ? "transparent" : L.Theme.iconSurface
+                    Image {
+                        anchors.centerIn:parent
+                        width:17; height:17
+                        source:"qrc:/assets/"+tile.iconName+".svg"
+                        sourceSize.width:24; sourceSize.height:24
+                    }
+                }
+                Label {
+                    Layout.fillWidth:true
+                    text:tile.label
+                    color:L.Theme.secondaryText
+                    font.pixelSize:12
+                    wrapMode:Text.WordWrap
+                }
+            }
+            Label {
+                Layout.fillWidth:true
+                text:tile.value
+                color:L.Theme.text
+                font.pixelSize:16
+                font.weight:Font.Medium
+                wrapMode:Text.Wrap
+            }
+        }
     }
     component ThinLine: Rectangle {
         Layout.fillWidth:true
@@ -98,16 +189,16 @@ L.AppWindow {
         spacing:0
         Rectangle {
             Layout.fillHeight:true
-            Layout.preferredWidth:252
+            Layout.preferredWidth:244
             color:L.Theme.sidebar
             ColumnLayout {
                 anchors.fill:parent
                 anchors.margins:14
-                spacing:12
+                spacing:10
                 RowLayout {
                     Layout.fillWidth:true
                     Image { source:"qrc:/assets/logo.svg"; sourceSize.width:32; sourceSize.height:32; Layout.preferredWidth:32; Layout.preferredHeight:32 }
-                    Label { text:qsTr("Settings"); font.pixelSize:22; font.weight:Font.DemiBold; color:L.Theme.text }
+                    Label { text:qsTr("Settings"); font.pixelSize:20; font.weight:Font.DemiBold; color:L.Theme.text }
                 }
                 L.InputField {
                     Layout.fillWidth:true
@@ -131,54 +222,21 @@ L.AppWindow {
                                 required property var modelData
                                 Layout.fillWidth:true
                                 spacing:3
-                                visible:modelData.entries.some(p=>window.matches(p))
+                                visible:modelData.entries.some(p=>p.id!=="about" && window.matches(p))
                                 GroupTitle { text:modelData.title }
                                 Repeater {
-                                    model:modelData.entries
-                                    ItemDelegate {
-                                        id:nav
-                                        required property var modelData
-                                        Layout.fillWidth:true
-                                        visible:window.matches(modelData)
-                                        implicitHeight:39
-                                        highlighted:window.page===modelData.id
-                                        hoverEnabled:true
-                                        onClicked:window.selectPage(modelData.id)
-                                        Accessible.name:modelData.title
-                                        background:Rectangle {
-                                            radius:9
-                                            color:nav.highlighted ? L.Theme.selectedSurface : nav.hovered ? L.Theme.hoverSurface : "transparent"
-                                            border.width:nav.highlighted || nav.visualFocus ? 1 : 0
-                                            border.color:nav.highlighted ? L.Theme.selectedBorder : L.Theme.text
-                                            Behavior on color { ColorAnimation { duration:120 } }
-                                            Rectangle {
-                                                anchors.left:parent.left
-                                                anchors.leftMargin:1
-                                                anchors.verticalCenter:parent.verticalCenter
-                                                width:3
-                                                height:19
-                                                radius:2
-                                                color:L.Theme.accent
-                                                visible:nav.highlighted
-                                            }
-                                        }
-                                        contentItem:RowLayout {
-                                            spacing:10
-                                            Rectangle {
-                                                Layout.preferredWidth:27
-                                                Layout.preferredHeight:27
-                                                radius:9
-                                                color:nav.highlighted ? L.Theme.iconSelected : L.Theme.iconSurface
-                                                Image { anchors.centerIn:parent; width:17; height:17; source:"qrc:/assets/"+nav.modelData.id+".svg"; sourceSize.width:20; sourceSize.height:20 }
-                                            }
-                                            Label { Layout.fillWidth:true; text:nav.modelData.title; color:L.Theme.text; font.weight:nav.highlighted ? Font.Medium : Font.Normal; elide:Text.ElideRight }
-                                        }
-                                    }
+                                    model:modelData.entries.filter(p=>p.id!=="about")
+                                    NavEntry {}
                                 }
                             }
                         }
                         Label { Layout.fillWidth:true; visible:!window.allPages.some(p=>window.matches(p)); text:qsTr("No matching settings"); color:L.Theme.secondaryText; wrapMode:Text.WordWrap }
                     }
+                }
+                Rectangle { Layout.fillWidth:true; implicitHeight:1; color:L.Theme.border; visible:aboutEntry.visible }
+                NavEntry {
+                    id:aboutEntry
+                    modelData:window.allPages.find(p=>p.id==="about")
                 }
                 Label { text:"Lunara Linux"; color:L.Theme.secondaryText; font.pixelSize:11 }
             }
@@ -252,27 +310,17 @@ L.AppWindow {
                     glass:true
                     Layout.fillWidth:true
                     visible:window.page==="about"
+                    padding:24
                     RowLayout {
                         width:parent.width
-                        spacing:18
-                        Image { Layout.preferredWidth:68; Layout.preferredHeight:68; source:"qrc:/assets/logo.svg"; sourceSize.width:100; sourceSize.height:100 }
+                        spacing:20
+                        Image { Layout.preferredWidth:76; Layout.preferredHeight:76; source:"qrc:/assets/logo.svg"; sourceSize.width:112; sourceSize.height:112 }
                         ColumnLayout {
                             Layout.fillWidth:true
-                            Label { text:"Lunara Linux"; font.pixelSize:30; font.weight:Font.DemiBold; color:L.Theme.text }
+                            spacing:6
+                            Label { Layout.fillWidth:true; text:"Lunara Linux"; font.pixelSize:30; font.weight:Font.DemiBold; color:L.Theme.text; wrapMode:Text.WordWrap }
                             Label { Layout.fillWidth:true; text:qsTr("Desktop development preview"); color:L.Theme.secondaryText; wrapMode:Text.WordWrap }
-                        }
-                        Rectangle {
-                            Layout.preferredWidth:116
-                            Layout.preferredHeight:42
-                            radius:10
-                            color:L.Theme.glassField
-                            border.color:L.Theme.glassBorder
-                            RowLayout {
-                                anchors.centerIn:parent
-                                spacing:7
-                                Image { source:"qrc:/assets/logo.svg"; sourceSize.width:19; sourceSize.height:19; Layout.preferredWidth:19; Layout.preferredHeight:19 }
-                                Label { text:qsTr("DEVELOPMENT"); color:L.Theme.secondaryText; font.pixelSize:10; font.weight:Font.DemiBold }
-                            }
+                            Label { text:qsTr("DEVELOPMENT"); color:L.Theme.accent; font.pixelSize:11; font.weight:Font.DemiBold }
                         }
                     }
                 }
@@ -280,26 +328,35 @@ L.AppWindow {
                     glass:true
                     Layout.fillWidth:true
                     visible:window.page==="about"
+                    padding:18
                     ColumnLayout {
                         width:parent.width
-                        spacing:15
+                        spacing:12
                         InfoCell { Layout.fillWidth:true; label:qsTr("Device name"); value:settingsBackend.deviceName }
                         ThinLine {}
                         InfoCell { Layout.fillWidth:true; label:qsTr("Base operating system"); value:settingsBackend.operatingSystem }
-                        ThinLine {}
-                        GridLayout {
-                            Layout.fillWidth:true
-                            columns:2
-                            columnSpacing:20
-                            rowSpacing:18
-                            InfoCell { Layout.fillWidth:true; label:qsTr("Kernel"); value:settingsBackend.kernel }
-                            InfoCell { Layout.fillWidth:true; label:qsTr("Architecture"); value:settingsBackend.architecture }
-                            InfoCell { Layout.fillWidth:true; label:qsTr("Memory"); value:settingsBackend.ram }
-                            InfoCell { Layout.fillWidth:true; label:qsTr("System filesystem"); value:settingsBackend.storage }
-                            InfoCell { Layout.fillWidth:true; label:qsTr("Graphics session"); value:settingsBackend.sessionType }
-                            InfoCell { Layout.fillWidth:true; label:qsTr("Processor"); value:settingsBackend.processor }
-                        }
                     }
+                }
+                Label {
+                    Layout.fillWidth:true
+                    visible:window.page==="about"
+                    text:qsTr("Device specifications")
+                    font.pixelSize:16
+                    font.weight:Font.DemiBold
+                    color:L.Theme.text
+                }
+                GridLayout {
+                    Layout.fillWidth:true
+                    visible:window.page==="about"
+                    columns:width>=690 ? 3 : width>=400 ? 2 : 1
+                    columnSpacing:10
+                    rowSpacing:10
+                    InfoTile { label:qsTr("Processor"); value:settingsBackend.processor; iconName:"about" }
+                    InfoTile { label:qsTr("Memory"); value:settingsBackend.ram; iconName:"storage" }
+                    InfoTile { label:qsTr("System filesystem"); value:settingsBackend.storage; iconName:"storage" }
+                    InfoTile { label:qsTr("Kernel"); value:settingsBackend.kernel; iconName:"about" }
+                    InfoTile { label:qsTr("Architecture"); value:settingsBackend.architecture; iconName:"workspace" }
+                    InfoTile { label:qsTr("Graphics session"); value:settingsBackend.sessionType; iconName:"display" }
                 }
                 L.Card {
                     glass:true

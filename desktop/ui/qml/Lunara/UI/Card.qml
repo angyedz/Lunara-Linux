@@ -7,7 +7,7 @@ Pane {
     padding: Theme.largeSpacing
     background: Rectangle {
         color: root.glass ? Theme.glassSurface : Theme.surface
-        radius: Theme.radius + (root.glass ? 2 : 0)
+        radius: Theme.radius
         border.width: 1
         border.color: root.glass ? Theme.glassBorder : Theme.border
 

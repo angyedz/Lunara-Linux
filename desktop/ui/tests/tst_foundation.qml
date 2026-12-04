@@ -58,11 +58,11 @@ Item {
             compare(window.palette.window, L.Theme.window)
             compare(window.palette.highlight, L.Theme.accent)
             const darkWindow = window.palette.window.toString()
-            compare(darkWindow, "#1b2028")
+            compare(darkWindow, "#20242c")
             L.Theme.mode = "light"
             verify(!L.Theme.dark)
             tryCompare(window.palette, "window", L.Theme.window)
-            compare(window.palette.window.toString(), "#f1f3f6")
+            compare(window.palette.window.toString(), "#f3f5f8")
             verify(window.palette.window.toString() !== darkWindow)
             compare(window.palette.windowText, L.Theme.text)
         }
