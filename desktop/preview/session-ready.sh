@@ -37,11 +37,25 @@ dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kd
 [[ "$(kreadconfig6 --file plasmarc --group Theme --key name)" == lunara ]]
 [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" == Lunara ]]
 /usr/lib/lunara/verify-x11 panel
+# Normal Live sessions stop here; only our explicitly marked CI VM opens test apps.
+if [[ "$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)" != "Lunara CI Preview" ]]; then
+    exit 0
+fi
+# Confirm each bundled application renders a real X11 window before the desktop capture.
+for app in task-manager update; do
+    QT_QUICK_BACKEND=software "lunara-$app" --theme dark >"$HOME/.cache/lunara-$app-preview.log" 2>&1 &
+    pid=$!
+    /usr/lib/lunara/verify-x11 "$app" "$pid"
+    kill -0 "$pid"
+    kill "$pid"
+    wait "$pid" || true
+done
+/usr/lib/lunara/verify-x11 panel
 printf 'x11\n' > "$HOME/.cache/lunara-desktop-ready"
 
 # Keep the desktop visible while the host captures its first frame.
 sleep 30
-LUNARA_UI_THEME=dark QT_QUICK_BACKEND=software lunara-settings >"$HOME/.cache/lunara-settings-preview.log" 2>&1 &
+QT_QUICK_BACKEND=software lunara-settings --theme dark --page appearance >"$HOME/.cache/lunara-settings-preview.log" 2>&1 &
 settings_pid=$!
 /usr/lib/lunara/verify-x11 settings "$settings_pid"
 kill -0 "$settings_pid"

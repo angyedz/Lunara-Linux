@@ -15,7 +15,7 @@ concurrency:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,10 +29,10 @@ jobs:
           make check
           for script in desktop/preview/*.sh; do bash -n "$script"; done
           python3 -m py_compile tests/desktop-preview.py desktop/preview/verify-x11.py
-      - name: Compile Lunara Settings against Ubuntu 26.04 Qt
+      - name: Compile all Lunara applications against Ubuntu 26.04 Qt
         run: |
-          mkdir -p build/settings build/branding
-          docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 bash -ec 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev && cmake -S desktop/settings -B build/settings -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build/settings'
+          mkdir -p build/settings build/task-manager build/update build/branding
+          docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 bash -ec 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev && for app in settings task-manager update; do cmake -S desktop/$app -B build/$app -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; cmake --build build/$app; done'
           rsvg-convert branding/wallpaper.svg -o build/branding/wallpaper.png
           bash scripts/build-cursors.sh
       - name: Check Plasma theme assets
@@ -42,6 +42,7 @@ jobs:
           root = pathlib.Path('branding/plasma')
           for path in root.rglob('metadata.json'):
               json.loads(path.read_text())
+          ET.parse('branding/wallpaper.svg')
           for path in pathlib.Path('branding/icons').rglob('*.svg'):
               ET.parse(path)
           required = {'center','top','bottom','left','right','topleft','topright','bottomleft','bottomright'}
@@ -62,6 +63,17 @@ jobs:
       - name: Boot KDE X11 in QEMU and capture screen
         timeout-minutes: 14
         run: python3 -u tests/desktop-preview.py dist/lunara-amd64.iso dist/preview
+      - name: Upload verified desktop Live ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunara-desktop-amd64
+          path: |
+            dist/lunara-amd64.iso
+            dist/SHA256SUMS
+            dist/packages.tsv
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Upload real desktop screenshot
         uses: actions/upload-artifact@v4
         with:

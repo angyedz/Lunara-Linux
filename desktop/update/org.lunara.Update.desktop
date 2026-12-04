@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Lunara Update
+Exec=lunara-update
+Icon=org.lunara.Update
+Terminal=false
+Categories=System;Settings;

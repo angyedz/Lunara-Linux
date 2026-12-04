@@ -13,3 +13,11 @@ build/settings/lunara-settings
 ```
 
 See [product principles](../../docs/product-principles.md). The CI installs actual KDE modules, tests discovery, and captures the running Settings application under X11. The tests do not alter host preferences.
+
+The refreshed application has grouped icon navigation, search, direct system color-scheme selection and a native About page using actual Linux/Qt hardware and OS information. Other advanced sections launch the discovered KDE modules; they are not yet embedded. The system filesystem figure is not total physical disk capacity. CI captures dark appearance, dark About and light About without changing host settings.
+
+### Matte interface refresh
+
+Settings uses the shared low-chroma Lunara palette, compact native navigation with a pinned About entry, and responsive hardware tiles using real backend values. Both themes remain readable without compositor blur. No Windows assets or new system operations are included.
+
+The floating layout adds a separate inset navigation surface, shared typography tokens, and lightweight two-layer elevation on glass cards. The system font family is retained; no proprietary fonts, blur shaders or compositor effects are required. Hardware and theme cards adapt to the available content width.

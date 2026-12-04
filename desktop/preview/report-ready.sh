@@ -1,8 +1,10 @@
 #!/bin/bash
 set -euo pipefail
+# Do not run the screenshot-only service on ordinary Live boots.
+[[ "$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)" == "Lunara CI Preview" ]] || exit 0
 cache=/home/lunara/.cache
 diagnostics() {
-    for log in "$cache/lunara-session-preview.log" "$cache/lunara-settings-preview.log"; do
+    for log in "$cache/lunara-session-preview.log" "$cache/lunara-settings-preview.log" "$cache/lunara-task-manager-preview.log" "$cache/lunara-update-preview.log"; do
         if [[ -f "$log" ]]; then echo "=== $log ==="; tail -100 "$log"; fi
     done
     journalctl -b --no-pager -n 100 _UID="$(id -u lunara)" || true

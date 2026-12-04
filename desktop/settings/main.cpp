@@ -2,7 +2,6 @@
 #include <QCommandLineParser>
 #include <QGuiApplication>
 #include <QImage>
-#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlError>
 #include <QQmlContext>
@@ -15,13 +14,16 @@ int main(int argc, char **argv)
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Lunara Settings"));
     app.setDesktopFileName(QStringLiteral("org.lunara.Settings"));
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("org.lunara.Settings")));
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
 
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addOption({QStringLiteral("screenshot"), QStringLiteral("Capture the actual app"),
                       QStringLiteral("file")});
+    parser.addOption({QStringLiteral("page"), QStringLiteral("Initial settings page"),
+                      QStringLiteral("id"), QStringLiteral("appearance")});
+    parser.addOption({QStringLiteral("theme"), QStringLiteral("Application preview: system, dark or light"),
+                      QStringLiteral("mode"), QStringLiteral("system")});
     parser.process(app);
     SettingsBackend backend;
     QQmlApplicationEngine engine;
@@ -30,7 +32,8 @@ int main(int argc, char **argv)
         [&warnings](const QList<QQmlError> &list) { warnings |= !list.isEmpty(); });
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     engine.rootContext()->setContextProperty(QStringLiteral("settingsBackend"), &backend);
-    engine.rootContext()->setContextProperty(QStringLiteral("initialThemeMode"), qEnvironmentVariable("LUNARA_UI_THEME", "system"));
+    engine.setInitialProperties({{QStringLiteral("initialPage"), parser.value(QStringLiteral("page"))},
+                                 {QStringLiteral("initialTheme"), parser.value(QStringLiteral("theme"))}});
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty()) return 1;
     backend.refresh();

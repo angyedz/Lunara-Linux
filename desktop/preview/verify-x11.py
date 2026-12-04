@@ -41,7 +41,8 @@ def probe(mode, pid):
             else:
                 if not re.search(r"_NET_WM_PID\(CARDINAL\) = " + str(pid) + r"\b", props):
                     continue
-                if "Lunara Settings" not in props or w < 400 or h < 300 or x + w <= 0 or y + h <= 0 or x >= sw or y >= sh:
+                titles = {"settings": "Lunara Settings", "task-manager": "Lunara Task Manager", "update": "Lunara Update"}
+                if titles[mode] not in props or w < 400 or h < 300 or x + w <= 0 or y + h <= 0 or x >= sw or y >= sh:
                     continue
                 subprocess.run(["wmctrl", "-ia", wid], check=True, timeout=5)
                 active = re.findall(r"0x[0-9a-fA-F]+", call("xprop", "-root", "_NET_ACTIVE_WINDOW"))
@@ -53,7 +54,7 @@ def probe(mode, pid):
 
 if __name__ == "__main__":
     mode = sys.argv[1]
-    pid = int(sys.argv[2]) if mode == "settings" else None
+    pid = int(sys.argv[2]) if mode != "panel" else None
     deadline = time.monotonic() + 90
     last = None
     count = 0

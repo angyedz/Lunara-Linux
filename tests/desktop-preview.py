@@ -84,6 +84,7 @@ def main():
         cmd = [
             "qemu-system-x86_64", "-m", "4096", "-smp", "2",
             "-accel", accel, "-display", "none", "-vga", "std",
+            "-smbios", "type=1,product=Lunara CI Preview",
             "-serial", f"file:{log}", "-monitor", "none",
             "-qmp", f"unix:{qmp},server=on,wait=off",
             "-no-reboot", "-boot", "order=d", "-cdrom", str(iso),

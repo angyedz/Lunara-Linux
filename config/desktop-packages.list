@@ -35,3 +35,5 @@ libqt6quickcontrols2-6
 kwin-style-aurorae
 python3
 wmctrl
+libqt6svg6
+procps

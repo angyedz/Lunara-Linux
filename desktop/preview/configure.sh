@@ -41,8 +41,18 @@ test -s "$repo/build/branding/LunaraCursor/cursors/left_ptr"
 mkdir -p "$root/usr/share/icons/LunaraCursor"
 cp -a "$repo/build/branding/LunaraCursor/." "$root/usr/share/icons/LunaraCursor/"
 
-test -x "$repo/build/settings/lunara-settings"
-install -Dm755 "$repo/build/settings/lunara-settings" "$root/usr/bin/lunara-settings"
-install -Dm644 "$repo/desktop/settings/org.lunara.Settings.desktop" "$root/usr/share/applications/org.lunara.Settings.desktop"
+for entry in settings:Settings task-manager:TaskManager update:Update; do
+    app="${entry%%:*}"
+    desktop_id="${entry#*:}"
+    test -x "$repo/build/$app/lunara-$app"
+    install -Dm755 "$repo/build/$app/lunara-$app" "$root/usr/bin/lunara-$app"
+    install -Dm644 "$repo/desktop/$app/org.lunara.$desktop_id.desktop" "$root/usr/share/applications/org.lunara.$desktop_id.desktop"
+    # Check the runtime linker inside the exact rootfs that will be shipped.
+    deps=$(chroot "$root" ldd "/usr/bin/lunara-$app")
+    if grep -q 'not found' <<< "$deps"; then
+        printf '%s\n' "$deps" >&2
+        exit 1
+    fi
+done
 systemctl --root="$root" enable sddm.service lunara-desktop-ready.service
 systemctl --root="$root" set-default graphical.target

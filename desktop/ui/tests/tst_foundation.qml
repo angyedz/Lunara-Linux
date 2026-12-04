@@ -58,11 +58,11 @@ Item {
             compare(window.palette.window, L.Theme.window)
             compare(window.palette.highlight, L.Theme.accent)
             const darkWindow = window.palette.window.toString()
-            compare(darkWindow, "#1b2028")
+            compare(darkWindow, "#20242c")
             L.Theme.mode = "light"
             verify(!L.Theme.dark)
             tryCompare(window.palette, "window", L.Theme.window)
-            compare(window.palette.window.toString(), "#f1f3f6")
+            compare(window.palette.window.toString(), "#f3f5f8")
             verify(window.palette.window.toString() !== darkWindow)
             compare(window.palette.windowText, L.Theme.text)
         }
@@ -107,6 +107,22 @@ Item {
             compare(slider.value, 6)
             keyClick(Qt.Key_Left)
             compare(slider.value, 5)
+        }
+
+        function test_typography_and_elevation() {
+            verify(L.Theme.captionSize < L.Theme.bodySize)
+            verify(L.Theme.bodySize < L.Theme.sectionSize)
+            verify(L.Theme.sectionSize < L.Theme.pageTitleSize)
+            verify(L.Theme.pageTitleSize < L.Theme.displaySize)
+            verify(L.Theme.largeSpacing > L.Theme.spacing)
+            const height = card.implicitHeight
+            card.glass = true
+            compare(card.implicitHeight, height)
+            L.Theme.mode = "dark"
+            verify(L.Theme.shadowNear.a > L.Theme.shadowFar.a)
+            L.Theme.mode = "light"
+            verify(L.Theme.shadowNear.a > L.Theme.shadowFar.a)
+            card.glass = false
         }
 
         function test_layout() {
