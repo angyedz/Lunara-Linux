@@ -109,6 +109,22 @@ Item {
             compare(slider.value, 5)
         }
 
+        function test_typography_and_elevation() {
+            verify(L.Theme.captionSize < L.Theme.bodySize)
+            verify(L.Theme.bodySize < L.Theme.sectionSize)
+            verify(L.Theme.sectionSize < L.Theme.pageTitleSize)
+            verify(L.Theme.pageTitleSize < L.Theme.displaySize)
+            verify(L.Theme.largeSpacing > L.Theme.spacing)
+            const height = card.implicitHeight
+            card.glass = true
+            compare(card.implicitHeight, height)
+            L.Theme.mode = "dark"
+            verify(L.Theme.shadowNear.a > L.Theme.shadowFar.a)
+            L.Theme.mode = "light"
+            verify(L.Theme.shadowNear.a > L.Theme.shadowFar.a)
+            card.glass = false
+        }
+
         function test_layout() {
             verify(card.implicitHeight > 0)
             verify(row.height >= 48)

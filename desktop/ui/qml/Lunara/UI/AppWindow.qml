@@ -3,6 +3,7 @@ import QtQuick.Controls
 
 ApplicationWindow {
     // Native window decorations, resizing and focus remain the window manager's job.
+    font.pixelSize: Theme.bodySize
     color: Theme.window
     palette.window: Theme.window
     palette.windowText: Theme.text

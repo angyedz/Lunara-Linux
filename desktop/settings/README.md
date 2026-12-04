@@ -19,3 +19,5 @@ The refreshed application has grouped icon navigation, search, direct system col
 ### Matte interface refresh
 
 Settings uses the shared low-chroma Lunara palette, compact native navigation with a pinned About entry, and responsive hardware tiles using real backend values. Both themes remain readable without compositor blur. No Windows assets or new system operations are included.
+
+The floating layout adds a separate inset navigation surface, shared typography tokens, and lightweight two-layer elevation on glass cards. The system font family is retained; no proprietary fonts, blur shaders or compositor effects are required. Hardware and theme cards adapt to the available content width.

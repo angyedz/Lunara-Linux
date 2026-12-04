@@ -67,7 +67,7 @@ L.AppWindow {
         required property var modelData
         Layout.fillWidth:true
         visible:window.matches(modelData)
-        implicitHeight:36
+        implicitHeight:38
         leftPadding:10
         rightPadding:8
         topPadding:4
@@ -77,7 +77,7 @@ L.AppWindow {
         onClicked:window.selectPage(modelData.id)
         Accessible.name:modelData.title
         background:Rectangle {
-            radius:6
+            radius:8
             color:nav.highlighted ? L.Theme.selectedSurface : nav.hovered ? L.Theme.hoverSurface : "transparent"
             border.width:nav.visualFocus ? 1 : 0
             border.color:L.Theme.accent
@@ -102,23 +102,23 @@ L.AppWindow {
                 color:L.Theme.dark ? "transparent" : L.Theme.iconSurface
                 Image { anchors.centerIn:parent; width:17; height:17; source:"qrc:/assets/"+nav.modelData.id+".svg"; sourceSize.width:20; sourceSize.height:20 }
             }
-            Label { Layout.fillWidth:true; text:nav.modelData.title; color:L.Theme.text; font.weight:nav.highlighted ? Font.Medium : Font.Normal; elide:Text.ElideRight }
+            Label { Layout.fillWidth:true; text:nav.modelData.title; color:L.Theme.text; font.pixelSize:L.Theme.bodySize; font.weight:nav.highlighted ? Font.Medium : Font.Normal; elide:Text.ElideRight }
         }
     }
 
     component GroupTitle: Label {
         color:L.Theme.secondaryText
-        font.pixelSize:12
-        font.weight:Font.Medium
-        topPadding:8
-        bottomPadding:2
+        font.pixelSize:L.Theme.captionSize
+        font.weight:Font.DemiBold
+        topPadding:10
+        bottomPadding:3
     }
     component InfoCell: ColumnLayout {
         property string label
         property string value
-        spacing:5
-        Label { text:parent.label; color:L.Theme.secondaryText; font.pixelSize:12 }
-        Label { Layout.fillWidth:true; text:parent.value; color:L.Theme.text; wrapMode:Text.Wrap; font.pixelSize:14 }
+        spacing:6
+        Label { Layout.fillWidth:true; text:parent.label; color:L.Theme.secondaryText; font.pixelSize:L.Theme.captionSize; wrapMode:Text.WordWrap }
+        Label { Layout.fillWidth:true; text:parent.value; color:L.Theme.text; wrapMode:Text.Wrap; font.pixelSize:L.Theme.subtitleSize; font.weight:Font.Medium }
     }
     component InfoTile: L.Card {
         id: tile
@@ -128,8 +128,8 @@ L.AppWindow {
         Layout.fillWidth:true
         Layout.fillHeight:true
         Layout.preferredWidth:0
-        Layout.minimumHeight:100
-        padding:16
+        Layout.minimumHeight:106
+        padding:18
         glass:true
         ColumnLayout {
             width:parent.width
@@ -153,7 +153,7 @@ L.AppWindow {
                     Layout.fillWidth:true
                     text:tile.label
                     color:L.Theme.secondaryText
-                    font.pixelSize:12
+                    font.pixelSize:L.Theme.captionSize
                     wrapMode:Text.WordWrap
                 }
             }
@@ -161,7 +161,7 @@ L.AppWindow {
                 Layout.fillWidth:true
                 text:tile.value
                 color:L.Theme.text
-                font.pixelSize:16
+                font.pixelSize:L.Theme.sectionSize
                 font.weight:Font.Medium
                 wrapMode:Text.Wrap
             }
@@ -186,19 +186,33 @@ L.AppWindow {
     }
     RowLayout {
         anchors.fill:parent
-        spacing:0
-        Rectangle {
+        anchors.margins:12
+        spacing:12
+        Item {
             Layout.fillHeight:true
             Layout.preferredWidth:244
-            color:L.Theme.sidebar
+            Layout.minimumWidth:220
+            Rectangle {
+                anchors.fill:parent
+                anchors.topMargin:3
+                anchors.bottomMargin:-3
+                radius:L.Theme.radius + 1
+                color:L.Theme.shadowNear
+            }
+            Rectangle {
+                anchors.fill:parent
+                radius:L.Theme.radius
+                color:L.Theme.sidebar
+                border.color:L.Theme.glassBorder
+            }
             ColumnLayout {
                 anchors.fill:parent
                 anchors.margins:14
-                spacing:10
+                spacing:12
                 RowLayout {
                     Layout.fillWidth:true
                     Image { source:"qrc:/assets/logo.svg"; sourceSize.width:32; sourceSize.height:32; Layout.preferredWidth:32; Layout.preferredHeight:32 }
-                    Label { text:qsTr("Settings"); font.pixelSize:20; font.weight:Font.DemiBold; color:L.Theme.text }
+                    Label { text:qsTr("Settings"); font.pixelSize:22; font.weight:Font.DemiBold; color:L.Theme.text }
                 }
                 L.InputField {
                     Layout.fillWidth:true
@@ -241,7 +255,6 @@ L.AppWindow {
                 Label { text:"Lunara Linux"; color:L.Theme.secondaryText; font.pixelSize:11 }
             }
         }
-        Rectangle { Layout.fillHeight:true; Layout.preferredWidth:1; color:L.Theme.border; opacity:.65 }
         ScrollView {
             id:contentScroll
             Layout.fillWidth:true
@@ -250,10 +263,10 @@ L.AppWindow {
             contentWidth:availableWidth
             ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
             ColumnLayout {
-                x:26
-                y:24
-                width:contentScroll.availableWidth-52
-                spacing:16
+                x:18
+                y:16
+                width:Math.max(0, contentScroll.availableWidth-36)
+                spacing:18
                 L.SectionHeading { Layout.fillWidth:true; title:window.current.title; description:window.current.description }
                 L.Card {
                     glass:true
@@ -262,16 +275,19 @@ L.AppWindow {
                     ColumnLayout {
                         width:parent.width
                         spacing:14
-                        Label { text:qsTr("System colors"); color:L.Theme.text; font.pixelSize:16; font.weight:Font.DemiBold }
-                        RowLayout {
+                        Label { text:qsTr("System colors"); color:L.Theme.text; font.pixelSize:L.Theme.sectionSize; font.weight:Font.DemiBold }
+                        GridLayout {
                             Layout.fillWidth:true
-                            spacing:12
+                            columns:width>=420 ? 3 : 1
+                            columnSpacing:12
+                            rowSpacing:12
                             Repeater {
                                 model:[{id:"LunaraDark",name:"Lunara",bg:"#1b2028",surface:"#34475f",fg:"#edf2f8"},{id:"BreezeLight",name:qsTr("Light"),bg:"#eff0f1",surface:"#fff",fg:"#232629"},{id:"BreezeDark",name:qsTr("Dark"),bg:"#232629",surface:"#35393e",fg:"#eff0f1"}]
                                 ItemDelegate {
                                     id:schemeCard
                                     required property var modelData
                                     Layout.fillWidth:true
+                                    Layout.preferredWidth:0
                                     implicitHeight:128
                                     enabled:settingsBackend.schemes.includes(modelData.id)&&!settingsBackend.applying
                                     highlighted:settingsBackend.currentScheme===modelData.id
@@ -318,9 +334,9 @@ L.AppWindow {
                         ColumnLayout {
                             Layout.fillWidth:true
                             spacing:6
-                            Label { Layout.fillWidth:true; text:"Lunara Linux"; font.pixelSize:30; font.weight:Font.DemiBold; color:L.Theme.text; wrapMode:Text.WordWrap }
-                            Label { Layout.fillWidth:true; text:qsTr("Desktop development preview"); color:L.Theme.secondaryText; wrapMode:Text.WordWrap }
-                            Label { text:qsTr("DEVELOPMENT"); color:L.Theme.accent; font.pixelSize:11; font.weight:Font.DemiBold }
+                            Label { Layout.fillWidth:true; text:"Lunara Linux"; font.pixelSize:L.Theme.displaySize; font.weight:Font.DemiBold; color:L.Theme.text; wrapMode:Text.WordWrap }
+                            Label { Layout.fillWidth:true; text:qsTr("Desktop development preview"); color:L.Theme.secondaryText; font.pixelSize:L.Theme.bodySize; wrapMode:Text.WordWrap }
+                            Label { text:qsTr("DEVELOPMENT"); color:L.Theme.accent; font.pixelSize:L.Theme.captionSize; font.weight:Font.DemiBold }
                         }
                     }
                 }
@@ -341,7 +357,7 @@ L.AppWindow {
                     Layout.fillWidth:true
                     visible:window.page==="about"
                     text:qsTr("Device specifications")
-                    font.pixelSize:16
+                    font.pixelSize:L.Theme.sectionSize
                     font.weight:Font.DemiBold
                     color:L.Theme.text
                 }
@@ -349,8 +365,8 @@ L.AppWindow {
                     Layout.fillWidth:true
                     visible:window.page==="about"
                     columns:width>=690 ? 3 : width>=400 ? 2 : 1
-                    columnSpacing:10
-                    rowSpacing:10
+                    columnSpacing:12
+                    rowSpacing:12
                     InfoTile { label:qsTr("Processor"); value:settingsBackend.processor; iconName:"about" }
                     InfoTile { label:qsTr("Memory"); value:settingsBackend.ram; iconName:"storage" }
                     InfoTile { label:qsTr("System filesystem"); value:settingsBackend.storage; iconName:"storage" }
@@ -365,7 +381,7 @@ L.AppWindow {
                     ColumnLayout {
                         width:parent.width
                         spacing:10
-                        Label { text:window.page==="appearance"?qsTr("More appearance options"):qsTr("Configuration"); color:L.Theme.text; font.pixelSize:16; font.weight:Font.DemiBold }
+                        Label { text:window.page==="appearance"?qsTr("More appearance options"):qsTr("Configuration"); color:L.Theme.text; font.pixelSize:L.Theme.sectionSize; font.weight:Font.DemiBold }
                         Repeater {
                             model:window.current.items
                             ColumnLayout {
