@@ -6,13 +6,13 @@ ColumnLayout {
     id: root
     property string title
     property string description
-    spacing: Theme.smallSpacing
+    spacing: 5
 
     Label {
         Layout.fillWidth: true
         text: root.title
         color: Theme.text
-        font.pixelSize: 22
+        font.pixelSize: Theme.pageTitleSize
         font.weight: Font.DemiBold
         wrapMode: Text.WordWrap
     }
@@ -21,6 +21,7 @@ ColumnLayout {
         visible: root.description.length > 0
         text: root.description
         color: Theme.secondaryText
+        font.pixelSize: Theme.bodySize
         wrapMode: Text.WordWrap
     }
 }

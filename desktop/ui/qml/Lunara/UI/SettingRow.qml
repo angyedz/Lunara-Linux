@@ -11,7 +11,7 @@ Control {
 
     padding: 0
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
-    implicitHeight: Math.max(48, implicitContentHeight + topPadding + bottomPadding)
+    implicitHeight: Math.max(54, implicitContentHeight + topPadding + bottomPadding)
 
     // Composition only: the native accessory retains its own focus, input and
     // accessibility semantics. The row does not pretend to be a button.
@@ -26,6 +26,7 @@ Control {
                 Layout.fillWidth: true
                 text: root.title
                 color: Theme.text
+                font.pixelSize: Theme.bodySize
                 font.weight: Font.Medium
                 wrapMode: Text.WordWrap
             }
@@ -34,6 +35,7 @@ Control {
                 visible: root.description.length > 0
                 text: root.description
                 color: Theme.secondaryText
+                font.pixelSize: Theme.captionSize
                 wrapMode: Text.WordWrap
             }
         }

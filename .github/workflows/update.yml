@@ -18,17 +18,23 @@ jobs:
     steps:
       - run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtqml xvfb xauth libgl1-mesa-dri fonts-dejavu-core
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-qpa-plugins qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtqml qml6-module-qttest xvfb xauth libgl1-mesa-dri fonts-dejavu-core
       - uses: actions/checkout@v6
       - run: |
           cmake -S desktop/update -B build/update -G Ninja
           cmake --build build/update
           ctest --test-dir build/update --output-on-failure
+          cmake -S desktop/ui -B build/ui -G Ninja
+          cmake --build build/ui
+          xvfb-run -a ctest --test-dir build/ui --output-on-failure
       - run: |
           mkdir -p dist
-          xvfb-run -a build/update/lunara-update --screenshot dist/update.png
+          xvfb-run -a build/update/lunara-update --theme dark --screenshot dist/update.png
+          xvfb-run -a build/update/lunara-update --theme light --screenshot dist/update-light.png
       - uses: actions/upload-artifact@v4
         with:
           name: lunara-update
-          path: dist/update.png
+          path: |
+            dist/update.png
+            dist/update-light.png
           if-no-files-found: error

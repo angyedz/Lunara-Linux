@@ -46,3 +46,8 @@ To install the QML module into the normal distro import path, configure with `-D
 - [KDE Kirigami](https://develop.kde.org/frameworks/kirigami/): candidate for future navigation and application layouts; no dependency added until needed.
 
 Native X11 windows are intentionally retained. Custom window decorations, KDE color scheme synchronization, production application navigation, Debian packaging, hardware rendering and release licensing are not yet completed. Xvfb tests the Qt XCB platform, not the full Plasma/KWin session.
+
+
+### Glass surfaces
+
+The shared `Card` component exposes an opt-in `glass` variant. It uses restrained translucent tints and a quiet top-edge highlight; opaque defaults remain unchanged for applications that do not opt in. Theme.qml provides sidebar, field, selected and hover tokens so applications share the same visual language. The effect deliberately does not require compositor blur, keeping the UI readable in X11 sessions and software-rendered previews.
