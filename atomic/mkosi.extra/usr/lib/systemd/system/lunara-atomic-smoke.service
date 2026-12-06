@@ -1,0 +1,13 @@
+[Unit]
+Description=Lunara atomic root smoke check
+After=local-fs.target
+RequiresMountsFor=/var
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash -ec 'test "$(findmnt -n -o FSTYPE /)" = erofs; findmnt -n -o OPTIONS / | grep -Eq "(^|,)ro(,|$)"; test "$(findmnt -n -o FSTYPE /var)" = ext4; test -d /sys/class/block/$(basename "$(readlink -f "$(findmnt -n -o SOURCE /)")")/dm; touch /var/.lunara-atomic-smoke; sync; echo LUNARA_ATOMIC_SMOKE_OK'
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target
