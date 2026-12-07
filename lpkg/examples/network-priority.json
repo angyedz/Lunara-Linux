@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "kind": "system-extension",
+  "id": "network-priority-demo",
+  "name": "Network service priority example",
+  "dropins": {
+    "NetworkManager.service": "[Service]\nNice=5\n"
+  }
+}

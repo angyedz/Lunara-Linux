@@ -29,4 +29,4 @@ Use upstream packages rather than copied implementation code. Preserve applicabl
 
 ## Modular foundation (experimental)
 
-Lunara keeps ordinary mutable Ubuntu installations and independent DEB packages. lpkg adds a separate module registry and dependency graph, with initial core/network/graphics/desktop/audio profiles. Community modules reference pinned GitHub manifests; privileged Magisk-like extensions are a separate future engine, not a replacement for package management. See [lpkg design and limitations](../lpkg/README.md).
+Lunara keeps ordinary mutable Ubuntu installations and independent DEB packages. lpkg adds a separate module registry and dependency graph, with initial core/network/graphics/desktop/audio profiles. Community modules reference pinned GitHub manifests; local privileged Magisk-inspired systemd extensions are a separate experimental engine, not a replacement for package management. See [lpkg design and limitations](../lpkg/README.md).

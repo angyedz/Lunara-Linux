@@ -2,7 +2,7 @@ name: Build Lunara development ISO
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'features/modular-system']
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -24,6 +24,22 @@ The installed root-owned registry is /usr/share/lunara/modules/registry.json; st
 
 The registry is currently bundled, not automatically fetched or cryptographically signed separately. An external signed registry and community submission workflow are next steps. Remote manifests are bounded, pinned, strictly parsed and never executed. No module-supplied scripts, DEB URLs, repositories, options or root filesystem overlays are accepted. Packages come from the administrator's configured APT sources, including any third-party sources already configured; APT's trust policy applies. A valid package may still contain privileged maintainer scripts. Module metadata is not a sandbox.
 
+## Local trusted system extensions (experimental)
+
+Magisk-inspired local extensions are implemented for systemd drop-ins only. They are separate from DEB packages and the remote package-module registry. Import requires explicit root trust and stores the reviewed JSON disabled. The example changes only NetworkManager's process priority.
+
+```sh
+sudo lpkg extension import /usr/share/lunara/modules/examples/network-priority.json --trust-root
+sudo lpkg extension enable network-priority-demo
+sudo systemctl daemon-reload
+lpkg extension list
+sudo lpkg extension disable network-priority-demo
+sudo systemctl daemon-reload
+sudo lpkg extension remove network-priority-demo
+```
+
+A systemd generator materializes enabled drop-ins under the runtime generator directory at boot and daemon-reload. It does not replace DEB-owned files. Changes are staged until reload or reboot; already-running services are not automatically restarted. The safe-mode GRUB entry passes `lunara.modules=off` and suppresses generation for that boot. This is not a security sandbox or a rollback mechanism: trusted drop-ins can execute root commands and their effects may persist. Never import an unreviewed extension. Two enabled extensions targeting the same unit are rejected. The engine is intentionally not an arbitrary overlay or script runner. See [systemd.generator(7)](https://www.freedesktop.org/software/systemd/man/latest/systemd.generator.html).
+
 ## Roadmap
 
-A separate privileged system-extension engine is planned for Magisk-like behavior: managed file ownership, explicit activation/deactivation, conflict checks, opt-in root trust, boot-safe recovery, and a narrow mount or configuration strategy compatible with APT. Do not mount an overlay over all of /usr or /etc while dpkg is writing. The v0.1 CLI intentionally has no enable/disable command or arbitrary extension hooks. Installer UX will offer Ready to use and Let me build my system; the profiles in this release are CLI metadata, not an installer. Ready-to-use currently corresponds to the existing desktop preview, not a complete consumer application bundle.
+Future extension types can add managed assets, configuration and narrow mount mechanisms with explicit ownership and recovery. Do not mount an overlay over all of /usr or /etc while dpkg is writing. Remote privileged extensions, arbitrary overlays, and automatic rollback are not implemented. Installer UX will offer Ready to use and Let me build my system; the profiles in this release are CLI metadata, not an installer. Ready-to-use currently corresponds to the existing desktop preview, not a complete consumer application bundle.

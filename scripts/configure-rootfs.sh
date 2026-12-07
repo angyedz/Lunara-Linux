@@ -25,3 +25,7 @@ if [[ $LUNARA_PROFILE == desktop ]]; then
 else
     chroot "$root" /usr/bin/lpkg profile adopt base
 fi
+
+install -Dm644 "$repo/lpkg/extensions.py" "$root/usr/lib/lunara/extensions.py"
+install -Dm755 "$repo/lpkg/lunara-modules-generator" "$root/usr/lib/systemd/system-generators/lunara-modules"
+install -Dm644 "$repo/lpkg/examples/network-priority.json" "$root/usr/share/lunara/modules/examples/network-priority.json"

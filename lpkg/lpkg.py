@@ -277,6 +277,7 @@ def parser():
         top.add_parser(command)
     for command in ("search", "info"):
         top.add_parser(command).add_argument("query")
+    top.add_parser("extension", help="manage explicitly trusted systemd extensions")
     module = top.add_parser("module").add_subparsers(dest="action", required=True)
     for action in ("list", "status"):
         module.add_parser(action)
@@ -296,6 +297,10 @@ def parser():
 
 
 def main():
+    if sys.argv[1:2] == ["extension"]:
+        local = Path(__file__).with_name("extensions.py")
+        engine = local if local.is_file() else Path("/usr/lib/lunara/extensions.py")
+        os.execv("/usr/bin/python3", ["/usr/bin/python3", str(engine)] + sys.argv[2:])
     args = parser().parse_args()
     store = State()
     if args.command in ("install", "remove", "update", "upgrade"):

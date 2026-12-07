@@ -8,8 +8,8 @@ check:
 	bash -n scripts/build-iso.sh
 	bash -n scripts/configure-rootfs.sh
 	bash -n rootfs/usr/lib/lunara/smoke-check
-	python3 -m py_compile tests/boot.py lpkg/lpkg.py
-	python3 -m unittest discover -s tests -p test_lpkg.py
+	python3 -m py_compile tests/boot.py lpkg/lpkg.py lpkg/extensions.py
+	python3 -m unittest discover -s tests -p 'test_*.py'
 
 test:
 	python3 tests/boot.py dist/lunara-amd64.iso
