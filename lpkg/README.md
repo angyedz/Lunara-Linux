@@ -1,4 +1,4 @@
-# lpkg 0.2 — modular foundation and runtime
+# lpkg 0.3 — modular foundation and runtime
 
 A normal Ubuntu/dpkg system with two independent engines. This first version delegates actual resolution and package transactions to Ubuntu APT's apt-get executable (which uses libapt-pkg). It does not implement a new DEB format, a custom resolver or a direct C++ libapt-pkg binding.
 
@@ -55,9 +55,11 @@ sudo lpkg runtime disable runtime-demo
 sudo lpkg runtime remove runtime-demo
 ```
 
-The same commands are available through lpkg module runtime. Enable configures normal boot; start launches now. Disable stops the service and removes its boot link. Removal requires the unit to be disabled and stopped, and retains data and DEBs. Bundle upgrades are not yet implemented; disable/remove/reimport is the supported path. One foreground service per bundle is supported, not inter-module dependency graphs or a desktop session module yet.
+The same commands are available through lpkg module runtime. Enable configures normal boot; start launches now. Disable stops the service and removes its boot link. Removal requires the unit to be disabled and stopped, and retains data and DEBs. Bundles support optional requires and conflicts lists of runtime IDs. Install dependencies first. Conflicts prevent co-installation, including reverse declarations; dependency cycles are rejected. The engine installs a managed systemd drop-in for BindsTo and After, so starting a consumer starts its provider, and stopping a provider stops its active consumers. This is process activation ordering, not application readiness or an IPC protocol. A disabled provider can still start as a dependency. Disable enabled consumers before disabling their provider; removal refuses any installed dependent. One foreground service per bundle is supported.
 
-Isolated mode uses DynamicUser, read-only host filesystem, private network/device/tmp namespaces, no capabilities, and a private writable state directory. It does not provide a separate distro root, hide all readable host files, or guarantee protection from untrusted code; review every bundle. Native mode runs as root and requires --trust-root in addition to --trust-code. It can change the host permanently; safe mode does not undo damage. Hybrid permissions, remote bundle downloads/signatures, module updates, desktop integration and a GUI are not implemented. Both unit templates refuse startup with lunara.modules=off; normal DEB packages and registered package profiles are unaffected.
+To update a bundle, disable and stop it and its direct dependents first, then run `sudo lpkg runtime upgrade new.lmod --trust-code` (add --trust-root for native). The ID and mode and dependency/conflict sets must match the installed module, with a different version string. The code directory is atomically exchanged using Linux renameat2; unsupported filesystems fail without replacing it. The data directory and DEBs are not changed. The new service stays disabled/stopped until explicitly started. No health-check rollback, semantic version comparison, or automatic data migration is provided.
+
+Isolated mode uses DynamicUser, read-only host filesystem, private network/device/tmp namespaces, no capabilities, and a private writable state directory. It does not provide a separate distro root, hide all readable host files, or guarantee protection from untrusted code; review every bundle. Native mode runs as root and requires --trust-root in addition to --trust-code. It can change the host permanently; safe mode does not undo damage. Hybrid permissions, remote bundle downloads/signatures, automatic updates, desktop integration and a GUI are not implemented. Both unit templates refuse startup with lunara.modules=off; normal DEB packages and registered package profiles are unaffected.
 
 ## Roadmap
 

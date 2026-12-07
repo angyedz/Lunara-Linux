@@ -2,6 +2,7 @@
 """Lunara Module Runtime: local, reviewed service bundles."""
 import argparse
 import contextlib
+import ctypes
 import fcntl
 import json
 import os
@@ -16,6 +17,7 @@ import zipfile
 
 ROOT = Path("/var/lib/lunara/modules")
 DATA = Path("/var/lib/lunara-runtime")
+UNIT_ROOT = Path("/etc/systemd/system")
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
 PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]{1,127}")
@@ -59,7 +61,7 @@ def relative_path(path):
 
 
 def validate(obj):
-    check(isinstance(obj, dict) and set(obj) == {
+    check(isinstance(obj, dict) and set(obj) - {"requires", "conflicts"} == {
         "schema", "kind", "id", "name", "version", "mode", "entrypoint", "packages"
     }, "unexpected or missing runtime manifest fields")
     check(type(obj["schema"]) is int and obj["schema"] == 1
@@ -76,6 +78,15 @@ def validate(obj):
           and all(isinstance(p, str) and PACKAGE.fullmatch(p) for p in packages),
           "invalid DEB dependency list")
     check(len(set(packages)) == len(packages), "duplicate DEB dependency")
+    for field in ("requires", "conflicts"):
+        values = obj.get(field, [])
+        check(isinstance(values, list) and len(values) <= 64
+              and all(isinstance(x, str) and ID.fullmatch(x) for x in values),
+              "invalid module " + field)
+        check(len(set(values)) == len(values) and obj["id"] not in values,
+              "duplicate or self reference in " + field)
+    check(not set(obj.get("requires", [])) & set(obj.get("conflicts", [])),
+          "dependency also declared as conflict")
     return obj
 
 
@@ -155,9 +166,74 @@ def safe_mode():
     return "lunara.modules=off" in Path("/proc/cmdline").read_text().split()
 
 
+def validate_graph(entries):
+    """Check all installed modules, including reverse conflicts."""
+    visiting, done = set(), set()
+    def visit(key):
+        check(key not in visiting, "runtime dependency cycle: " + key)
+        if key in done:
+            return
+        visiting.add(key)
+        for dep in entries[key].get("requires", []):
+            check(dep in entries, "missing runtime dependency: " + dep)
+            visit(dep)
+        for other in entries[key].get("conflicts", []):
+            check(other not in entries, "runtime module conflict: " + key + " / " + other)
+        visiting.remove(key)
+        done.add(key)
+    for key in entries:
+        visit(key)
+
+
+def exchange(a, b):
+    """Linux atomic directory exchange; fail without changing code if unsupported."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    fn = libc.renameat2
+    fn.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    fn.restype = ctypes.c_int
+    if fn(-100, os.fsencode(a), -100, os.fsencode(b), 2) != 0:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+
+
 class Store:
-    def __init__(self, directory=ROOT):
+    def __init__(self, directory=ROOT, unit_root=UNIT_ROOT):
         self.directory = directory
+        self.unit_root = unit_root
+
+    def graph(self):
+        return {obj["id"]: obj for obj in self.entries()}
+
+    def dropin(self, obj):
+        return self.unit_root / (unit(obj) + ".d") / "50-lunara-runtime-dependencies.conf"
+
+    def write_dependencies(self, obj, graph):
+        deps = [unit(graph[key]) for key in obj.get("requires", [])]
+        if not deps:
+            return
+        path = self.dropin(obj)
+        path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write("# Managed by Lunara Module Runtime\n[Unit]\n"
+                         + "BindsTo=" + " ".join(deps) + "\n"
+                         + "After=" + " ".join(deps) + "\n")
+
+    def remove_dependencies(self, obj):
+        path = self.dropin(obj)
+        if path.exists():
+            path.unlink()
+            if not any(path.parent.iterdir()):
+                path.parent.rmdir()
+
+    def dependents(self, key):
+        return [obj for obj in self.entries() if key in obj.get("requires", [])]
+
+    def assert_quiescent(self, obj):
+        status = unit_state(obj)
+        check(status.get("ActiveState") in ("inactive", "failed"),
+              "stop module before modifying it")
+        check(status.get("UnitFileState") == "disabled",
+              "disable module before modifying it")
 
     @contextlib.contextmanager
     def lock(self):
@@ -190,8 +266,45 @@ class Store:
                 check(not destination.exists(), "module already installed")
                 missing = missing_packages(obj)
                 check(not missing, "install DEBs separately via lpkg: " + ", ".join(missing))
+                graph = self.graph()
+                graph[obj["id"]] = obj
+                validate_graph(graph)
+                check(not self.dropin(obj).exists(), "existing managed dependency file")
                 temp.chmod(0o755)
                 temp.rename(destination)
+                try:
+                    self.write_dependencies(obj, graph)
+                    if obj.get("requires"):
+                        ctl("daemon-reload")
+                except Exception:
+                    self.remove_dependencies(obj)
+                    shutil.rmtree(destination)
+                    raise
+                return obj
+            finally:
+                if temp.exists():
+                    shutil.rmtree(temp)
+
+    def upgrade(self, bundle, trust_root=False):
+        with self.lock():
+            temp = Path(tempfile.mkdtemp(prefix=".upgrade-", dir=self.directory))
+            try:
+                obj = unpack(bundle, temp)
+                previous = self.get(obj["id"])
+                check(obj["mode"] == previous["mode"], "mode change requires reinstall")
+                check(obj["mode"] != "native" or trust_root,
+                      "native modules require explicit --trust-root")
+                for field in ("requires", "conflicts"):
+                    check(set(obj.get(field, [])) == set(previous.get(field, [])),
+                          field + " change requires reinstall")
+                check(obj["version"] != previous["version"], "version is unchanged")
+                self.assert_quiescent(previous)
+                for dependent in self.dependents(obj["id"]):
+                    self.assert_quiescent(dependent)
+                missing = missing_packages(obj)
+                check(not missing, "install DEBs separately via lpkg: " + ", ".join(missing))
+                temp.chmod(0o755)
+                exchange(temp, self.directory / obj["id"])
                 return obj
             finally:
                 if temp.exists():
@@ -200,11 +313,16 @@ class Store:
     def remove(self, key):
         with self.lock():
             obj = self.get(key)
-            status = unit_state(obj)
-            check(status.get("ActiveState") in ("inactive", "failed"),
-                  "stop module before removing")
-            check(status.get("UnitFileState") == "disabled",
-                  "disable module before removing")
+            self.assert_quiescent(obj)
+            users = self.dependents(key)
+            check(not users, "required by: " + ", ".join(x["id"] for x in users))
+            self.remove_dependencies(obj)
+            if obj.get("requires"):
+                try:
+                    ctl("daemon-reload")
+                except Exception:
+                    self.write_dependencies(obj, self.graph())
+                    raise
             shutil.rmtree(self.directory / key)
 
 
@@ -234,10 +352,11 @@ def main():
     parser = argparse.ArgumentParser(prog="lpkg runtime")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list")
-    imp = sub.add_parser("install", help="install a reviewed local .lmod ZIP bundle")
-    imp.add_argument("bundle", type=Path)
-    imp.add_argument("--trust-code", action="store_true", required=True)
-    imp.add_argument("--trust-root", action="store_true")
+    for action in ("install", "upgrade"):
+        imp = sub.add_parser(action, help=action + " a reviewed local .lmod ZIP bundle")
+        imp.add_argument("bundle", type=Path)
+        imp.add_argument("--trust-code", action="store_true", required=True)
+        imp.add_argument("--trust-root", action="store_true")
     for action in ("inspect", "enable", "disable", "start", "stop", "restart", "status", "logs", "remove"):
         sub.add_parser(action).add_argument("id")
     runner = sub.add_parser("run-service", help=argparse.SUPPRESS)
@@ -252,10 +371,11 @@ def main():
         for obj in store.entries():
             print(obj["id"], obj["version"], obj["mode"])
         return
-    if args.action == "install":
+    if args.action in ("install", "upgrade"):
         require_root()
-        obj = store.install(args.bundle, args.trust_root)
-        print(obj["id"], "installed; disabled and stopped")
+        operation = store.install if args.action == "install" else store.upgrade
+        obj = operation(args.bundle, args.trust_root)
+        print(obj["id"], obj["version"], args.action + " complete; disabled and stopped")
         return
     obj = store.get(args.id)
     if args.action == "inspect":
@@ -278,6 +398,10 @@ def main():
                 ctl("enable", unit(obj))
                 print("Enabled for normal boot; use runtime start to launch now.")
             elif args.action == "disable":
+                for dependent in store.dependents(obj["id"]):
+                    status = unit_state(dependent)
+                    check(status.get("UnitFileState") == "disabled",
+                          "disable dependent first: " + dependent["id"])
                 ctl("disable", "--now", unit(obj))
             else:
                 ctl(args.action, unit(obj))

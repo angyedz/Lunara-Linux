@@ -39,6 +39,24 @@ jobs:
           sudo grep -Ex 'uid=[1-9][0-9]*' /var/lib/lunara-runtime/runtime-demo/ready
           sudo python3 lpkg/runtime.py disable runtime-demo
           if sudo systemctl is-active --quiet lunara-module-isolated@runtime-demo.service; then exit 1; fi
+          python3 lpkg/build-module.py lpkg/examples/runtime-consumer /tmp/runtime-consumer.lmod
+          sudo python3 lpkg/runtime.py install /tmp/runtime-consumer.lmod --trust-code
+          sudo python3 lpkg/runtime.py start runtime-consumer
+          sudo systemctl is-active lunara-module-isolated@runtime-consumer.service
+          sudo systemctl is-active lunara-module-isolated@runtime-demo.service
+          sudo python3 lpkg/runtime.py stop runtime-demo
+          if sudo systemctl is-active --quiet lunara-module-isolated@runtime-consumer.service; then exit 1; fi
+          if sudo python3 lpkg/runtime.py remove runtime-demo; then exit 1; fi
+          sudo python3 lpkg/runtime.py remove runtime-consumer
+          cp -r lpkg/examples/runtime-demo /tmp/runtime-v2
+          python3 -c 'import json,pathlib; p=pathlib.Path("/tmp/runtime-v2/module.json"); d=json.loads(p.read_text()); d["version"]="2.0.0"; p.write_text(json.dumps(d))'
+          python3 lpkg/build-module.py /tmp/runtime-v2 /tmp/runtime-v2.lmod
+          sudo python3 lpkg/runtime.py upgrade /tmp/runtime-v2.lmod --trust-code
+          sudo python3 lpkg/runtime.py inspect runtime-demo | grep '"version": "2.0.0"'
+          sudo test -f /var/lib/lunara-runtime/runtime-demo/ready
+          sudo python3 lpkg/runtime.py start runtime-demo
+          sudo systemctl is-active lunara-module-isolated@runtime-demo.service
+          sudo python3 lpkg/runtime.py stop runtime-demo
           sudo python3 lpkg/runtime.py remove runtime-demo
           sudo test ! -e /var/lib/lunara/modules/runtime-demo
           sudo test -f /var/lib/lunara-runtime/runtime-demo/ready

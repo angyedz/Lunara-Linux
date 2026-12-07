@@ -18,7 +18,7 @@ class RuntimeTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.store = rt.Store(self.root / "modules")
+        self.store = rt.Store(self.root / "modules", self.root / "units")
         self.manifest = json.loads((ROOT / "lpkg/examples/runtime-demo/module.json").read_text())
 
     def bundle(self, extra=None, **changes):
@@ -80,6 +80,58 @@ class RuntimeTest(unittest.TestCase):
             self.store.install(self.bundle())
             with self.assertRaisesRegex(rt.Error, "safe mode"):
                 rt.launch(self.store, "runtime-demo", "isolated")
+
+    def test_graph_validation(self):
+        a = self.manifest | {"id": "a", "requires": ["b"]}
+        b = self.manifest | {"id": "b"}
+        rt.validate_graph({"a": a, "b": b})
+        for graph in ({"a": a}, {"a": a, "b": b | {"requires": ["a"]}},
+                      {"a": a, "b": b | {"conflicts": ["a"]}}):
+            with self.assertRaises(rt.Error):
+                rt.validate_graph(graph)
+
+    def test_dependency_dropin_and_removal_guard(self):
+        inactive = {"ActiveState": "inactive", "UnitFileState": "disabled"}
+        with patch.object(rt, "missing_packages", return_value=[]), \
+                patch.object(rt, "ctl") as ctl, patch.object(rt, "unit_state", return_value=inactive):
+            with self.assertRaisesRegex(rt.Error, "missing runtime dependency"):
+                self.store.install(self.bundle(id="consumer", requires=["provider"]))
+            self.store.install(self.bundle(id="provider"))
+            consumer = self.store.install(self.bundle(id="consumer", requires=["provider"]))
+            text = self.store.dropin(consumer).read_text()
+            self.assertIn("BindsTo=lunara-module-isolated@provider.service", text)
+            self.assertIn("After=lunara-module-isolated@provider.service", text)
+            ctl.assert_called_with("daemon-reload")
+            with self.assertRaisesRegex(rt.Error, "required by"):
+                self.store.remove("provider")
+            self.store.remove("consumer")
+            self.assertFalse(self.store.dropin(consumer).exists())
+            self.store.remove("provider")
+
+    def test_atomic_upgrade_and_preserved_data(self):
+        inactive = {"ActiveState": "inactive", "UnitFileState": "disabled"}
+        with patch.object(rt, "missing_packages", return_value=[]), \
+                patch.object(rt, "unit_state", return_value=inactive):
+            self.store.install(self.bundle())
+            marker = self.root / "data"
+            marker.write_text("persistent")
+            obj = self.store.upgrade(self.bundle(version="2.0.0"))
+            self.assertEqual(self.store.get(obj["id"])["version"], "2.0.0")
+            self.assertEqual(marker.read_text(), "persistent")
+            with patch.object(rt, "exchange", side_effect=OSError("unsupported")):
+                with self.assertRaises(OSError):
+                    self.store.upgrade(self.bundle(version="3.0.0"))
+            self.assertEqual(self.store.get(obj["id"])["version"], "2.0.0")
+            with self.assertRaises(rt.Error):
+                self.store.upgrade(self.bundle(version="3.0.0", mode="native"), trust_root=True)
+
+    def test_failed_reload_does_not_register_module(self):
+        with patch.object(rt, "missing_packages", return_value=[]):
+            self.store.install(self.bundle(id="provider"))
+            with patch.object(rt, "ctl", side_effect=OSError("reload failed")):
+                with self.assertRaises(OSError):
+                    self.store.install(self.bundle(id="consumer", requires=["provider"]))
+            self.assertEqual([x["id"] for x in self.store.entries()], ["provider"])
 
 
 if __name__ == "__main__":
