@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("lpkg", ROOT / "lpkg/lpkg.py")
@@ -12,82 +13,60 @@ spec.loader.exec_module(lpkg)
 
 
 class TestLpkg(unittest.TestCase):
-    def setUp(self):
-        self.registry = lpkg.Registry(ROOT / "lpkg/registry.json")
-
     def test_profiles_match_iso(self):
-        def read(name):
-            return set((ROOT / "config" / name).read_text().split())
-        for profile, expected in (
-            ("base", read("packages.list")),
-            ("ready-to-use", read("packages.list") | read("desktop-packages.list")),
-        ):
-            chosen = lpkg.resolve(self.registry, {}, self.registry.profiles[profile])
-            self.assertEqual(set(lpkg.packages(chosen)), expected)
+        catalog = lpkg.profiles(ROOT / "lpkg/profiles.json")
+        base = set((ROOT / "config/packages.list").read_text().split())
+        desktop = set((ROOT / "config/desktop-packages.list").read_text().split())
+        self.assertEqual(set(catalog["base"]), base)
+        self.assertEqual(set(catalog["ready-to-use"]), base | desktop)
+        self.assertEqual(set(catalog["build-my-system"]), base)
 
-    def test_dependency_closure(self):
-        chosen = lpkg.resolve(self.registry, {}, ["audio", "development"])
-        self.assertEqual(set(chosen), {"core", "network", "graphics", "desktop-plasma",
-                                      "audio", "development"})
-        self.assertEqual(len(lpkg.packages(chosen)), len(set(lpkg.packages(chosen))))
-
-    def test_bad_manifest(self):
-        original = self.registry.get("development")["manifest"]
-        for changes in ({"packages": ["--allow-unauthenticated"]},
-                        {"packages": ["https://example.com/a.deb"]},
-                        {"packages": ["git", "git"]},
-                        {"packages": ["foo*"]}, {"script": "echo bad"}):
-            with self.subTest(changes=changes), self.assertRaises(lpkg.Error):
-                lpkg.manifest(original | changes)
-        with self.assertRaises(lpkg.Error):
-            lpkg.strict_json(b'{"id":"a","id":"b"}')
-
-    def test_conflict_cycle(self):
-        original = self.registry.entries["development"]["manifest"]
-        for change in ({"requires": ["office"]}, {"conflicts": ["office"]}):
-            self.registry.entries["development"]["manifest"] = original | change
-            self.registry.entries["office"]["manifest"]["requires"] = ["development"]
+    def test_invalid_packages(self):
+        for items in (["--allow-unauthenticated"], ["https://example.com/a.deb"],
+                      ["git", "git"], ["foo*"]):
             with self.assertRaises(lpkg.Error):
-                lpkg.resolve(self.registry, {}, ["development", "office"])
-
-    def test_safe_removal(self):
-        state = lpkg.resolve(self.registry, {}, ["audio", "development"])
-        for key in ("core", "desktop-plasma"):
-            with self.assertRaises(lpkg.Error):
-                lpkg.remove_module(state, key)
-        self.assertNotIn("development", lpkg.remove_module(state, "development"))
-        self.assertIn("core", lpkg.remove_module(state, "development"))
+                lpkg.package_names(items)
 
     def test_apt_command_and_unknown_package(self):
-        with patch.object(lpkg, "apt_names", return_value={"git"}), patch.object(lpkg, "run") as run:
+        with patch.object(lpkg, "run") as run:
+            run.return_value = "git\n"
             lpkg.apt_install(["git"], simulate=True)
-            run.assert_called_once_with([lpkg.APT, "-s", "--no-remove", "install", "--", "git"])
+            run.assert_called_with([lpkg.APT, "-s", "--no-remove", "install", "--", "git"])
             with self.assertRaises(lpkg.Error):
                 lpkg.apt_install(["g.t"])
 
-    def test_state_only_committed_after_success(self):
+    def test_targeted_upgrade(self):
+        with patch.object(lpkg, "run") as run, patch.object(lpkg, "installed", return_value=True):
+            run.return_value = "git\n"
+            lpkg.apt_install(["git"], only_upgrade=True)
+            run.assert_called_with([lpkg.APT, "--only-upgrade", "--no-remove", "install", "--", "git"])
+        with patch.object(lpkg, "run", return_value="git\n"), patch.object(lpkg, "installed", return_value=False):
+            with self.assertRaises(lpkg.Error):
+                lpkg.apt_install(["git"], only_upgrade=True)
+
+    def test_profile_catalog_has_no_module_registration(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = lpkg.State(Path(tmp))
-            with patch.object(lpkg, "root"), patch.object(lpkg, "apt_install", side_effect=lpkg.Error("fail")):
-                with self.assertRaises(lpkg.Error):
-                    lpkg.module_install(self.registry, store, ["development"])
-                self.assertEqual(store.read(), {})
-            with patch.object(lpkg, "root"), patch.object(lpkg, "apt_install"), patch.object(lpkg, "installed", return_value=True):
-                lpkg.module_install(self.registry, store, ["development"])
-                self.assertEqual(set(store.read()), {"core", "development"})
-                with store.lock():
-                    store.write(lpkg.remove_module(store.read(), "development"))
-                self.assertEqual(set(store.read()), {"core"})
+            directory = Path(tmp)
+            with patch.object(lpkg, "profiles", return_value={"development": ["git"]}), \
+                 patch.object(lpkg, "require_root"), \
+                 patch.object(lpkg, "package_lock", side_effect=lambda: lock(directory)), \
+                 patch.object(lpkg, "apt_install") as install, \
+                 patch.object(sys, "argv", ["lpkg", "profile", "install", "development"]):
+                lpkg.main()
+                install.assert_called_once_with(["git"], yes=False)
+            self.assertFalse((directory / "modules.json").exists())
 
-    def test_remote_digest_mismatch(self):
-        self.registry.entries["remote"] = {"channel": "community", "protected": False,
-                                           "repository": "example/remote", "commit": "a"*40,
-                                           "sha256": "b"*64}
-        with patch.object(lpkg.urllib.request, "build_opener") as opener:
-            opener.return_value.open.return_value.__enter__.return_value.read.return_value = b"{}"
-            with self.assertRaisesRegex(lpkg.Error, "digest mismatch"):
-                self.registry.get("remote")
+    def test_module_commands_dispatch_to_real_runtime(self):
+        for argv in (["module", "list"], ["runtime", "list"], ["module", "runtime", "list"]):
+            with patch.object(sys, "argv", ["lpkg"] + argv), \
+                 patch.object(lpkg, "dispatch_engine", side_effect=SystemExit) as dispatch:
+                with self.assertRaises(SystemExit):
+                    lpkg.main()
+                dispatch.assert_called_once_with("runtime.py", ["list"])
 
+
+# Capture the original context manager before the test patches it.
+lock = lpkg.package_lock
 
 if __name__ == "__main__":
     unittest.main()

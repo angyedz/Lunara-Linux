@@ -27,8 +27,17 @@ The first development ISO is console-only. GRUB offers normal live boot and a di
 
 Use upstream packages rather than copied implementation code. Preserve applicable license notices and source availability when distributing packages.
 
-## Modular foundation (experimental)
+## Native OS and optional extension platform
 
-Lunara keeps ordinary mutable Ubuntu installations and independent DEB packages. lpkg adds a separate module registry and dependency graph, with initial core/network/graphics/desktop/audio profiles. Community modules reference pinned GitHub manifests; local privileged Magisk-inspired systemd extensions are a separate experimental engine, not a replacement for package management. See [lpkg design and limitations](../lpkg/README.md).
+The OS is conventional mutable Ubuntu: native APT/dpkg packages own the kernel,
+networking, audio, graphics and desktop. No module registry is needed to boot or
+update the base. Optional package profiles are simple installation selections,
+not versioned modules or mandatory system components.
 
-Runtime modules are independent local service bundles stored in /var/lib/lunara/modules; their persistent data uses systemd StateDirectory. Isolated modules are non-root sandboxed services, native modules explicitly trusted root services. The existing APT package and profile system remains independent. See lpkg/README.md for boundaries.
+Lunara Module Runtime (LMR) manages independent .lmod service bundles in
+/var/lib/lunara/modules, with persistent state, explicit activation, isolation,
+inter-module dependencies and local code rollback. Native root extensions require
+explicit trust. systemd drop-ins offer another controlled integration mechanism.
+A module can depend on native packages without owning or replacing them.
+Signed OTA and desktop/application extension APIs are future work.
+See [lpkg design and limitations](../lpkg/README.md).

@@ -11,3 +11,10 @@ Lunara is an unobtrusive, everyday desktop distribution. Linux Mint is the refer
 - Measure boot reliability, resource consumption and real interactions; do not make unsupported performance or stability claims.
 
 The initial Settings application is a small navigation layer around installed KDE modules with a read-only system overview. It does not duplicate display, network or audio backends. Future work is driven by actual usability gaps.
+
+## Extension platform
+
+- Do not turn native packages into artificial modules. Package profiles are only convenience selections.
+- LMR is optional and exists for independently managed functionality, not to replace APT.
+- An extension may depend on host packages; upstream updates remain independent.
+- Prefer reversible, documented extension points and explicit permissions. Trusted root code is not a sandbox.

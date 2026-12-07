@@ -4,7 +4,7 @@ Lunara is an early-stage desktop Linux distribution based on Ubuntu 26.04 LTS (R
 
 ## Development status
 
-The first milestone is a console-only live image. The desktop, installer and production release are not implemented yet.
+Console and KDE X11 desktop preview images exist. The installer and production release are not implemented yet. Lunara uses a normal Ubuntu package base and the optional Lunara Module Runtime (LMR) for independent system extensions. See [lpkg and LMR](lpkg/README.md).
 
 ## Build
 

@@ -17,14 +17,9 @@ if [[ ${LUNARA_PROFILE:-base} == desktop ]]; then
     bash "$repo/desktop/preview/configure.sh" "$root"
 fi
 
-# Install lpkg and register the packages already installed by mmdebstrap.
+# Install lpkg. The native OS needs no module registry or registration.
 install -Dm755 "$repo/lpkg/lpkg.py" "$root/usr/bin/lpkg"
-install -Dm644 "$repo/lpkg/registry.json" "$root/usr/share/lunara/modules/registry.json"
-if [[ $LUNARA_PROFILE == desktop ]]; then
-    chroot "$root" /usr/bin/lpkg profile adopt ready-to-use
-else
-    chroot "$root" /usr/bin/lpkg profile adopt base
-fi
+install -Dm644 "$repo/lpkg/profiles.json" "$root/usr/share/lunara/profiles.json"
 
 install -Dm644 "$repo/lpkg/extensions.py" "$root/usr/lib/lunara/extensions.py"
 install -Dm755 "$repo/lpkg/lunara-modules-generator" "$root/usr/lib/systemd/system-generators/lunara-modules"

@@ -18,7 +18,7 @@ jobs:
       - run: python3 lpkg/lpkg.py --version
       - name: Exercise real APT simulation on Ubuntu 26.04
         run: |
-          docker run --rm -v "$PWD:/src:ro" -w /src ubuntu:26.04 bash -ec 'apt-get update; apt-get install -y --no-install-recommends python3; install -Dm644 lpkg/registry.json /usr/share/lunara/modules/registry.json; python3 lpkg/lpkg.py module plan development; python3 lpkg/lpkg.py module list; python3 lpkg/lpkg.py profile show ready-to-use'
+          docker run --rm -v "$PWD:/src:ro" -w /src ubuntu:26.04 bash -ec 'apt-get update; apt-get install -y --no-install-recommends python3; install -Dm644 lpkg/profiles.json /usr/share/lunara/profiles.json; python3 lpkg/lpkg.py profile plan development; python3 lpkg/lpkg.py module list; python3 lpkg/lpkg.py profile show ready-to-use; test ! -e /var/lib/lpkg/modules.json'
 
       - name: Exercise runtime lifecycle with real systemd
         run: |
@@ -28,53 +28,53 @@ jobs:
           sudo systemctl daemon-reload
           systemd-analyze verify lpkg/systemd/*.service
           python3 lpkg/build-module.py lpkg/examples/runtime-demo /tmp/runtime-demo.lmod
-          sudo python3 lpkg/runtime.py install /tmp/runtime-demo.lmod --trust-code
-          sudo python3 lpkg/runtime.py enable runtime-demo
-          sudo python3 lpkg/runtime.py start runtime-demo
+          sudo python3 lpkg/lpkg.py module install /tmp/runtime-demo.lmod --trust-code
+          sudo python3 lpkg/lpkg.py module enable runtime-demo
+          sudo python3 lpkg/lpkg.py module start runtime-demo
           for i in $(seq 1 30); do
             if sudo test -f /var/lib/lunara-runtime/runtime-demo/ready; then break; fi
             sleep 1
           done
           sudo systemctl is-active lunara-module-isolated@runtime-demo.service
           sudo grep -Ex 'uid=[1-9][0-9]*' /var/lib/lunara-runtime/runtime-demo/ready
-          sudo python3 lpkg/runtime.py disable runtime-demo
+          sudo python3 lpkg/lpkg.py module disable runtime-demo
           if sudo systemctl is-active --quiet lunara-module-isolated@runtime-demo.service; then exit 1; fi
           python3 lpkg/build-module.py lpkg/examples/runtime-consumer /tmp/runtime-consumer.lmod
-          sudo python3 lpkg/runtime.py install /tmp/runtime-consumer.lmod --trust-code
-          sudo python3 lpkg/runtime.py start runtime-consumer
+          sudo python3 lpkg/lpkg.py module install /tmp/runtime-consumer.lmod --trust-code
+          sudo python3 lpkg/lpkg.py module start runtime-consumer
           sudo systemctl is-active lunara-module-isolated@runtime-consumer.service
           sudo systemctl is-active lunara-module-isolated@runtime-demo.service
-          sudo python3 lpkg/runtime.py stop runtime-demo
+          sudo python3 lpkg/lpkg.py module stop runtime-demo
           if sudo systemctl is-active --quiet lunara-module-isolated@runtime-consumer.service; then exit 1; fi
-          if sudo python3 lpkg/runtime.py remove runtime-demo; then exit 1; fi
-          sudo python3 lpkg/runtime.py remove runtime-consumer
+          if sudo python3 lpkg/lpkg.py module remove runtime-demo; then exit 1; fi
+          sudo python3 lpkg/lpkg.py module remove runtime-consumer
           cp -r lpkg/examples/runtime-demo /tmp/runtime-v2
           python3 -c 'import json,pathlib; p=pathlib.Path("/tmp/runtime-v2/module.json"); d=json.loads(p.read_text()); d["version"]="2.0.0"; p.write_text(json.dumps(d))'
           python3 lpkg/build-module.py /tmp/runtime-v2 /tmp/runtime-v2.lmod
-          sudo python3 lpkg/runtime.py upgrade /tmp/runtime-v2.lmod --trust-code
-          sudo python3 lpkg/runtime.py inspect runtime-demo | grep '"version": "2.0.0"'
-          sudo python3 lpkg/runtime.py history runtime-demo | grep "previous 1.0.0"
-          sudo python3 lpkg/runtime.py rollback runtime-demo
-          sudo python3 lpkg/runtime.py inspect runtime-demo | grep '"version": "1.0.0"'
+          sudo python3 lpkg/lpkg.py module upgrade /tmp/runtime-v2.lmod --trust-code
+          sudo python3 lpkg/lpkg.py module inspect runtime-demo | grep '"version": "2.0.0"'
+          sudo python3 lpkg/lpkg.py module history runtime-demo | grep "previous 1.0.0"
+          sudo python3 lpkg/lpkg.py module rollback runtime-demo
+          sudo python3 lpkg/lpkg.py module inspect runtime-demo | grep '"version": "1.0.0"'
           sudo test -f /var/lib/lunara-runtime/runtime-demo/ready
-          sudo python3 lpkg/runtime.py start runtime-demo
+          sudo python3 lpkg/lpkg.py module start runtime-demo
           sudo systemctl is-active lunara-module-isolated@runtime-demo.service
-          sudo python3 lpkg/runtime.py stop runtime-demo
-          sudo python3 lpkg/runtime.py remove runtime-demo
+          sudo python3 lpkg/lpkg.py module stop runtime-demo
+          sudo python3 lpkg/lpkg.py module remove runtime-demo
           sudo test ! -e /var/lib/lunara/modules/runtime-demo
           sudo test -f /var/lib/lunara-runtime/runtime-demo/ready
 
       - name: Exercise hybrid network module with real systemd
         run: |
           python3 lpkg/build-module.py lpkg/examples/runtime-network /tmp/runtime-network.lmod
-          if sudo python3 lpkg/runtime.py install /tmp/runtime-network.lmod --trust-code; then exit 1; fi
-          sudo python3 lpkg/runtime.py install /tmp/runtime-network.lmod --trust-code --allow-network
-          sudo python3 lpkg/runtime.py start runtime-network
+          if sudo python3 lpkg/lpkg.py module install /tmp/runtime-network.lmod --trust-code; then exit 1; fi
+          sudo python3 lpkg/lpkg.py module install /tmp/runtime-network.lmod --trust-code --allow-network
+          sudo python3 lpkg/lpkg.py module start runtime-network
           for i in $(seq 1 30); do
             if sudo test -f /var/lib/lunara-runtime/runtime-network/network-ready; then break; fi
             sleep 1
           done
           sudo grep -Ex 'uid=[1-9][0-9]*' /var/lib/lunara-runtime/runtime-network/ready
           sudo test -f /var/lib/lunara-runtime/runtime-network/network-ready
-          sudo python3 lpkg/runtime.py stop runtime-network
-          sudo python3 lpkg/runtime.py remove runtime-network
+          sudo python3 lpkg/lpkg.py module stop runtime-network
+          sudo python3 lpkg/lpkg.py module remove runtime-network

@@ -399,11 +399,11 @@ def launch(store, key, mode):
 
 
 def require_root():
-    check(os.geteuid() == 0, "root required; use sudo lpkg runtime")
+    check(os.geteuid() == 0, "root required; use sudo lpkg module")
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="lpkg runtime")
+    parser = argparse.ArgumentParser(prog="lpkg module")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list")
     for action in ("install", "upgrade"):
