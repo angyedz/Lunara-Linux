@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+import os
+from pathlib import Path
+import time
+
+data = Path(os.environ["LUNARA_MODULE_DATA"])
+(data / "ready").write_text("uid=" + str(os.getuid()) + "\n")
+print("LUNARA_RUNTIME_READY", flush=True)
+while True:
+    time.sleep(60)

@@ -1,4 +1,4 @@
-# lpkg 0.1 — modular foundation
+# lpkg 0.2 — modular foundation and runtime
 
 A normal Ubuntu/dpkg system with two independent engines. This first version delegates actual resolution and package transactions to Ubuntu APT's apt-get executable (which uses libapt-pkg). It does not implement a new DEB format, a custom resolver or a direct C++ libapt-pkg binding.
 
@@ -39,6 +39,25 @@ sudo lpkg extension remove network-priority-demo
 ```
 
 A systemd generator materializes enabled drop-ins under the runtime generator directory at boot and daemon-reload. It does not replace DEB-owned files. Changes are staged until reload or reboot; already-running services are not automatically restarted. The safe-mode GRUB entry passes `lunara.modules=off` and suppresses generation for that boot. This is not a security sandbox or a rollback mechanism: trusted drop-ins can execute root commands and their effects may persist. Never import an unreviewed extension. Two enabled extensions targeting the same unit are rejected. The engine is intentionally not an arbitrary overlay or script runner. See [systemd.generator(7)](https://www.freedesktop.org/software/systemd/man/latest/systemd.generator.html).
+
+## Lunara Module Runtime (experimental)
+
+Runtime modules are local reviewed ZIP bundles with the .lmod extension. Unlike package profiles they own files and a running service. Installed code lives under /var/lib/lunara/modules/ID/ (module.json, bin/, lib/, config/, assets/). A separate systemd StateDirectory /var/lib/lunara-runtime/ID stores persistent service data; with DynamicUser systemd may use /var/lib/private internally. DEB dependencies are installed separately via lpkg or apt; runtime checks their presence but never uninstalls them. No global mounts, copied DEB dependencies or host library injection.
+
+```sh
+python3 lpkg/build-module.py lpkg/examples/runtime-demo /tmp/runtime-demo.lmod
+sudo lpkg runtime install /tmp/runtime-demo.lmod --trust-code
+sudo lpkg runtime enable runtime-demo
+sudo lpkg runtime start runtime-demo
+lpkg runtime status runtime-demo
+sudo lpkg runtime logs runtime-demo
+sudo lpkg runtime disable runtime-demo
+sudo lpkg runtime remove runtime-demo
+```
+
+The same commands are available through lpkg module runtime. Enable configures normal boot; start launches now. Disable stops the service and removes its boot link. Removal requires the unit to be disabled and stopped, and retains data and DEBs. Bundle upgrades are not yet implemented; disable/remove/reimport is the supported path. One foreground service per bundle is supported, not inter-module dependency graphs or a desktop session module yet.
+
+Isolated mode uses DynamicUser, read-only host filesystem, private network/device/tmp namespaces, no capabilities, and a private writable state directory. It does not provide a separate distro root, hide all readable host files, or guarantee protection from untrusted code; review every bundle. Native mode runs as root and requires --trust-root in addition to --trust-code. It can change the host permanently; safe mode does not undo damage. Hybrid permissions, remote bundle downloads/signatures, module updates, desktop integration and a GUI are not implemented. Both unit templates refuse startup with lunara.modules=off; normal DEB packages and registered package profiles are unaffected.
 
 ## Roadmap
 

@@ -29,3 +29,10 @@ fi
 install -Dm644 "$repo/lpkg/extensions.py" "$root/usr/lib/lunara/extensions.py"
 install -Dm755 "$repo/lpkg/lunara-modules-generator" "$root/usr/lib/systemd/system-generators/lunara-modules"
 install -Dm644 "$repo/lpkg/examples/network-priority.json" "$root/usr/share/lunara/modules/examples/network-priority.json"
+
+# Runtime bundles are independent of dpkg and stored on the normal filesystem.
+install -d -m755 "$root/var/lib/lunara/modules"
+install -Dm644 "$repo/lpkg/runtime.py" "$root/usr/lib/lunara/runtime.py"
+for unit in "$repo"/lpkg/systemd/*.service; do
+    install -Dm644 "$unit" "$root/usr/lib/systemd/system/${unit##*/}"
+done

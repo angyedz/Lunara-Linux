@@ -30,3 +30,5 @@ Use upstream packages rather than copied implementation code. Preserve applicabl
 ## Modular foundation (experimental)
 
 Lunara keeps ordinary mutable Ubuntu installations and independent DEB packages. lpkg adds a separate module registry and dependency graph, with initial core/network/graphics/desktop/audio profiles. Community modules reference pinned GitHub manifests; local privileged Magisk-inspired systemd extensions are a separate experimental engine, not a replacement for package management. See [lpkg design and limitations](../lpkg/README.md).
+
+Runtime modules are independent local service bundles stored in /var/lib/lunara/modules; their persistent data uses systemd StateDirectory. Isolated modules are non-root sandboxed services, native modules explicitly trusted root services. The existing APT package and profile system remains independent. See lpkg/README.md for boundaries.

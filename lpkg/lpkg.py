@@ -267,7 +267,7 @@ def module_install(registry, store, requested, simulate=False, yes=False, adopt=
 
 def parser():
     p = argparse.ArgumentParser(prog="lpkg")
-    p.add_argument("--version", action="version", version="lpkg 0.1.0")
+    p.add_argument("--version", action="version", version="lpkg 0.2.0")
     top = p.add_subparsers(dest="command", required=True)
     for command in ("install", "remove"):
         sub = top.add_parser(command)
@@ -277,6 +277,7 @@ def parser():
         top.add_parser(command)
     for command in ("search", "info"):
         top.add_parser(command).add_argument("query")
+    top.add_parser("runtime", help="manage self-contained service modules")
     top.add_parser("extension", help="manage explicitly trusted systemd extensions")
     module = top.add_parser("module").add_subparsers(dest="action", required=True)
     for action in ("list", "status"):
@@ -297,6 +298,11 @@ def parser():
 
 
 def main():
+    if sys.argv[1:2] == ["runtime"] or sys.argv[1:3] == ["module", "runtime"]:
+        skip = 3 if sys.argv[1] == "module" else 2
+        local = Path(__file__).with_name("runtime.py")
+        engine = local if local.is_file() else Path("/usr/lib/lunara/runtime.py")
+        os.execv("/usr/bin/python3", ["/usr/bin/python3", str(engine)] + sys.argv[skip:])
     if sys.argv[1:2] == ["extension"]:
         local = Path(__file__).with_name("extensions.py")
         engine = local if local.is_file() else Path("/usr/lib/lunara/extensions.py")

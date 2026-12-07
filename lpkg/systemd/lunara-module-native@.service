@@ -1,0 +1,17 @@
+[Unit]
+Description=Lunara trusted native module %i
+ConditionKernelCommandLine=!lunara.modules=off
+After=local-fs.target
+RequiresMountsFor=/var/lib/lunara/modules /var/lib/lunara-runtime
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 /usr/lib/lunara/runtime.py run-service %i native
+User=root
+StateDirectory=lunara-runtime/%i
+StateDirectoryMode=0700
+UMask=0077
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

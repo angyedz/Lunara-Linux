@@ -1,0 +1,34 @@
+[Unit]
+Description=Lunara isolated module %i
+ConditionKernelCommandLine=!lunara.modules=off
+After=local-fs.target
+RequiresMountsFor=/var/lib/lunara/modules /var/lib/lunara-runtime
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 /usr/lib/lunara/runtime.py run-service %i isolated
+DynamicUser=yes
+StateDirectory=lunara-runtime/%i
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+InaccessiblePaths=-/run/dbus -/run/systemd/private -/run/user
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "kind": "runtime-module",
+  "id": "runtime-demo",
+  "name": "Isolated runtime demonstration",
+  "version": "1.0.0",
+  "mode": "isolated",
+  "entrypoint": "bin/worker",
+  "packages": [
+    "python3"
+  ]
+}
