@@ -2,7 +2,7 @@ name: QEMU desktop preview
 
 on:
   push:
-    branches: ['desktop/preview']
+    branches: ['desktop/preview', 'features/modular-system']
   workflow_dispatch:
 
 permissions:

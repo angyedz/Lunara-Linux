@@ -16,3 +16,12 @@ printf '127.0.0.1 localhost\n127.0.1.1 lunara\n' > "$root/etc/hosts"
 if [[ ${LUNARA_PROFILE:-base} == desktop ]]; then
     bash "$repo/desktop/preview/configure.sh" "$root"
 fi
+
+# Install lpkg and register the packages already installed by mmdebstrap.
+install -Dm755 "$repo/lpkg/lpkg.py" "$root/usr/bin/lpkg"
+install -Dm644 "$repo/lpkg/registry.json" "$root/usr/share/lunara/modules/registry.json"
+if [[ $LUNARA_PROFILE == desktop ]]; then
+    chroot "$root" /usr/bin/lpkg profile adopt ready-to-use
+else
+    chroot "$root" /usr/bin/lpkg profile adopt base
+fi

@@ -26,3 +26,7 @@ The first development ISO is console-only. GRUB offers normal live boot and a di
 - https://github.com/Raye-Linux/theme
 
 Use upstream packages rather than copied implementation code. Preserve applicable license notices and source availability when distributing packages.
+
+## Modular foundation (experimental)
+
+Lunara keeps ordinary mutable Ubuntu installations and independent DEB packages. lpkg adds a separate module registry and dependency graph, with initial core/network/graphics/desktop/audio profiles. Community modules reference pinned GitHub manifests; privileged Magisk-like extensions are a separate future engine, not a replacement for package management. See [lpkg design and limitations](../lpkg/README.md).

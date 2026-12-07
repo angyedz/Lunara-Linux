@@ -1,0 +1,21 @@
+name: lpkg tests
+on:
+  push:
+    branches: ['features/modular-system']
+  pull_request:
+    paths: ['lpkg/**', 'tests/test_lpkg.py', 'config/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: make check
+      - run: python3 lpkg/lpkg.py --version
+      - name: Exercise real APT simulation on Ubuntu 26.04
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src ubuntu:26.04 bash -ec 'apt-get update; apt-get install -y --no-install-recommends python3; install -Dm644 lpkg/registry.json /usr/share/lunara/modules/registry.json; python3 lpkg/lpkg.py module plan development; python3 lpkg/lpkg.py module list; python3 lpkg/lpkg.py profile show ready-to-use'
