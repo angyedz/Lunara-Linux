@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "kind": "runtime-module",
+  "id": "runtime-network",
+  "name": "Hybrid network demonstration",
+  "version": "1.0.0",
+  "mode": "hybrid",
+  "permissions": [
+    "network"
+  ],
+  "entrypoint": "bin/worker",
+  "packages": [
+    "python3"
+  ]
+}

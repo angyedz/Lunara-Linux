@@ -267,7 +267,7 @@ def module_install(registry, store, requested, simulate=False, yes=False, adopt=
 
 def parser():
     p = argparse.ArgumentParser(prog="lpkg")
-    p.add_argument("--version", action="version", version="lpkg 0.3.0")
+    p.add_argument("--version", action="version", version="lpkg 0.4.0")
     top = p.add_subparsers(dest="command", required=True)
     for command in ("install", "remove"):
         sub = top.add_parser(command)

@@ -133,6 +133,35 @@ class RuntimeTest(unittest.TestCase):
                     self.store.install(self.bundle(id="consumer", requires=["provider"]))
             self.assertEqual([x["id"] for x in self.store.entries()], ["provider"])
 
+    def test_hybrid_requires_network_consent(self):
+        with patch.object(rt, "missing_packages", return_value=[]):
+            path = self.bundle(mode="hybrid", permissions=["network"])
+            with self.assertRaisesRegex(rt.Error, "allow-network"):
+                self.store.install(path)
+            self.store.install(path, allow_network=True)
+            self.assertEqual(self.store.get("runtime-demo")["mode"], "hybrid")
+        for mode, permissions in (("isolated", ["network"]), ("hybrid", []),
+                                  ("hybrid", ["network", "root"])):
+            with self.assertRaises(rt.Error):
+                rt.validate(self.manifest | {"mode": mode, "permissions": permissions})
+
+    def test_rollback_two_versions(self):
+        inactive = {"ActiveState": "inactive", "UnitFileState": "disabled"}
+        with patch.object(rt, "missing_packages", return_value=[]), \
+                patch.object(rt, "unit_state", return_value=inactive):
+            self.store.install(self.bundle())
+            with self.assertRaises(rt.Error):
+                self.store.rollback("runtime-demo")
+            self.store.upgrade(self.bundle(version="2.0.0"))
+            self.assertEqual(self.store.previous("runtime-demo")["version"], "1.0.0")
+            self.store.upgrade(self.bundle(version="3.0.0"))
+            self.assertEqual(self.store.previous("runtime-demo")["version"], "2.0.0")
+            self.store.rollback("runtime-demo")
+            self.assertEqual(self.store.get("runtime-demo")["version"], "2.0.0")
+            self.assertEqual(self.store.previous("runtime-demo")["version"], "3.0.0")
+            self.store.remove("runtime-demo")
+            self.assertFalse(self.store.previous_path("runtime-demo").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

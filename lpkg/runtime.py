@@ -61,7 +61,7 @@ def relative_path(path):
 
 
 def validate(obj):
-    check(isinstance(obj, dict) and set(obj) - {"requires", "conflicts"} == {
+    check(isinstance(obj, dict) and set(obj) - {"requires", "conflicts", "permissions"} == {
         "schema", "kind", "id", "name", "version", "mode", "entrypoint", "packages"
     }, "unexpected or missing runtime manifest fields")
     check(type(obj["schema"]) is int and obj["schema"] == 1
@@ -70,7 +70,11 @@ def validate(obj):
     for key in ("name", "version"):
         check(isinstance(obj[key], str) and 0 < len(obj[key]) <= 128
               and obj[key].isprintable(), "invalid " + key)
-    check(obj["mode"] in ("isolated", "native"), "unsupported runtime mode")
+    check(obj["mode"] in ("isolated", "hybrid", "native"), "unsupported runtime mode")
+    permissions = obj.get("permissions", [])
+    check(isinstance(permissions, list), "invalid permissions")
+    check(permissions == (["network"] if obj["mode"] == "hybrid" else []),
+          "hybrid requires exactly the network permission; other modes take none")
     path = relative_path(obj["entrypoint"])
     check(len(path.parts) >= 2 and path.parts[0] == "bin", "entrypoint must be under bin/")
     packages = obj["packages"]
@@ -255,15 +259,18 @@ class Store:
         return [self.get(path.name) for path in sorted(self.directory.iterdir())
                 if path.is_dir() and ID.fullmatch(path.name)]
 
-    def install(self, bundle, trust_root=False):
+    def install(self, bundle, trust_root=False, allow_network=False):
         with self.lock():
             temp = Path(tempfile.mkdtemp(prefix=".import-", dir=self.directory))
             try:
                 obj = unpack(bundle, temp)
+                check(obj["mode"] != "hybrid" or allow_network,
+                      "hybrid modules require explicit --allow-network")
                 check(obj["mode"] != "native" or trust_root,
                       "native modules run as root; explicit --trust-root required")
                 destination = self.directory / obj["id"]
                 check(not destination.exists(), "module already installed")
+                check(not self.previous_path(obj["id"]).exists(), "orphan previous version; administrator review required")
                 missing = missing_packages(obj)
                 check(not missing, "install DEBs separately via lpkg: " + ", ".join(missing))
                 graph = self.graph()
@@ -285,18 +292,53 @@ class Store:
                 if temp.exists():
                     shutil.rmtree(temp)
 
-    def upgrade(self, bundle, trust_root=False):
+    def previous_path(self, key):
+        return self.directory / (".previous-" + module_id(key))
+
+    def previous(self, key):
+        current = self.get(key)
+        path = self.previous_path(key) / "module.json"
+        check(path.is_file(), "no previous version retained: " + key)
+        obj = read_manifest(path)
+        self.check_same_policy(current, obj)
+        return obj
+
+    @staticmethod
+    def check_same_policy(previous, obj):
+        check(previous["id"] == obj["id"], "module ID changed")
+        check(previous["mode"] == obj["mode"], "mode change requires reinstall")
+        for field in ("requires", "conflicts", "permissions"):
+            check(set(obj.get(field, [])) == set(previous.get(field, [])),
+                  field + " change requires reinstall")
+
+    def rollback(self, key, trust_root=False, allow_network=False):
+        with self.lock():
+            current = self.get(key)
+            previous = self.previous(key)
+            check(previous["mode"] != "native" or trust_root,
+                  "native rollback requires --trust-root")
+            check(previous["mode"] != "hybrid" or allow_network,
+                  "hybrid rollback requires --allow-network")
+            self.assert_quiescent(current)
+            for dependent in self.dependents(key):
+                self.assert_quiescent(dependent)
+            missing = missing_packages(previous)
+            check(not missing, "previous version requires DEBs: " + ", ".join(missing))
+            exchange(self.previous_path(key), self.directory / key)
+            return previous
+
+    def upgrade(self, bundle, trust_root=False, allow_network=False):
         with self.lock():
             temp = Path(tempfile.mkdtemp(prefix=".upgrade-", dir=self.directory))
             try:
                 obj = unpack(bundle, temp)
                 previous = self.get(obj["id"])
                 check(obj["mode"] == previous["mode"], "mode change requires reinstall")
+                check(obj["mode"] != "hybrid" or allow_network,
+                      "hybrid modules require explicit --allow-network")
                 check(obj["mode"] != "native" or trust_root,
                       "native modules require explicit --trust-root")
-                for field in ("requires", "conflicts"):
-                    check(set(obj.get(field, [])) == set(previous.get(field, [])),
-                          field + " change requires reinstall")
+                self.check_same_policy(previous, obj)
                 check(obj["version"] != previous["version"], "version is unchanged")
                 self.assert_quiescent(previous)
                 for dependent in self.dependents(obj["id"]):
@@ -304,7 +346,17 @@ class Store:
                 missing = missing_packages(obj)
                 check(not missing, "install DEBs separately via lpkg: " + ", ".join(missing))
                 temp.chmod(0o755)
-                exchange(temp, self.directory / obj["id"])
+                current = self.directory / obj["id"]
+                backup = self.previous_path(obj["id"])
+                exchange(temp, current)
+                try:
+                    if backup.exists():
+                        exchange(temp, backup)
+                    else:
+                        temp.rename(backup)
+                except OSError:
+                    exchange(temp, current)
+                    raise
                 return obj
             finally:
                 if temp.exists():
@@ -324,6 +376,8 @@ class Store:
                     self.write_dependencies(obj, self.graph())
                     raise
             shutil.rmtree(self.directory / key)
+            if self.previous_path(key).exists():
+                shutil.rmtree(self.previous_path(key))
 
 
 def launch(store, key, mode):
@@ -357,11 +411,17 @@ def main():
         imp.add_argument("bundle", type=Path)
         imp.add_argument("--trust-code", action="store_true", required=True)
         imp.add_argument("--trust-root", action="store_true")
+        imp.add_argument("--allow-network", action="store_true")
+    rollback = sub.add_parser("rollback")
+    rollback.add_argument("id")
+    rollback.add_argument("--trust-root", action="store_true")
+    rollback.add_argument("--allow-network", action="store_true")
+    sub.add_parser("history").add_argument("id")
     for action in ("inspect", "enable", "disable", "start", "stop", "restart", "status", "logs", "remove"):
         sub.add_parser(action).add_argument("id")
     runner = sub.add_parser("run-service", help=argparse.SUPPRESS)
     runner.add_argument("id")
-    runner.add_argument("mode", choices=["isolated", "native"])
+    runner.add_argument("mode", choices=["isolated", "hybrid", "native"])
     args = parser.parse_args()
     store = Store()
     if args.action == "run-service":
@@ -374,11 +434,19 @@ def main():
     if args.action in ("install", "upgrade"):
         require_root()
         operation = store.install if args.action == "install" else store.upgrade
-        obj = operation(args.bundle, args.trust_root)
+        obj = operation(args.bundle, args.trust_root, args.allow_network)
         print(obj["id"], obj["version"], args.action + " complete; disabled and stopped")
         return
     obj = store.get(args.id)
-    if args.action == "inspect":
+    if args.action == "rollback":
+        require_root()
+        obj = store.rollback(args.id, args.trust_root, args.allow_network)
+        print(obj["id"], obj["version"], "rollback complete; disabled and stopped")
+    elif args.action == "history":
+        print("current", obj["version"])
+        if store.previous_path(args.id).exists():
+            print("previous", store.previous(args.id)["version"])
+    elif args.action == "inspect":
         print(json.dumps(obj, indent=2))
     elif args.action == "status":
         print(json.dumps(unit_state(obj), indent=2))
