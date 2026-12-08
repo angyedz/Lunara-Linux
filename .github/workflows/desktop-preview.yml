@@ -29,6 +29,7 @@ jobs:
           make check
           for script in desktop/preview/*.sh; do bash -n "$script"; done
           python3 -m py_compile tests/desktop-preview.py desktop/preview/verify-x11.py
+          python3 tests/desktop-preview-test.py
       - name: Compile all Lunara applications against Ubuntu 26.04 Qt
         run: |
           mkdir -p build/settings build/task-manager build/update build/branding

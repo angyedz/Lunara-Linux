@@ -54,7 +54,7 @@ def assert_visible_changes(desktop, settings):
         if ratio < 0.05:
             raise RuntimeError("Settings is not visibly rendered: screenshot difference below 5%")
 
-def assert_panel_rendered(desktop, wallpaper):
+def panel_is_rendered(desktop, wallpaper):
     with Image.open(desktop) as a, Image.open(wallpaper) as b:
         a, b = a.convert("RGB"), b.convert("RGB")
         # Plasma wallpaper may be stretched, cropped or fit; compare the bottom
@@ -70,8 +70,7 @@ def assert_panel_rendered(desktop, wallpaper):
             diff = ImageChops.difference(strip, image.crop(box))
             ratios.append(sum(1 for p in diff.getdata() if max(p) >= 25) / (strip.width * strip.height))
         print(f"Panel strip differs from wallpaper by at least {min(ratios):.1%}", flush=True)
-        if min(ratios) < 0.035:
-            raise RuntimeError("Desktop framebuffer appears to contain only wallpaper")
+        return min(ratios) >= 0.035
 
 def main():
     iso = Path(sys.argv[1]).resolve(strict=True)
@@ -105,7 +104,7 @@ def main():
                         if panel_attempt_deadline is None:
                             panel_attempt_deadline = time.monotonic() + 20
                         capture(qmp, output / "desktop.png")
-                        desktop_captured = assert_panel_rendered(
+                        desktop_captured = panel_is_rendered(
                             output / "desktop.png", Path("build/branding/wallpaper.png"))
                         timeout = time.monotonic() >= panel_attempt_deadline
                         if not desktop_captured and (timeout or b"LUNARA_SETTINGS_READY" in serial):
