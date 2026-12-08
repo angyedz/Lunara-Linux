@@ -10,18 +10,26 @@ diagnostics() {
     journalctl -b --no-pager -n 100 _UID="$(id -u lunara)" || true
 }
 trap 'diagnostics' EXIT
+install -d -m 755 /run/lunara-preview
+rm -f /run/lunara-preview/desktop-captured
+port=/dev/virtio-ports/org.lunara.preview
 for attempt in {1..180}; do
     if [[ -f "$cache/lunara-preview-failed" ]]; then break; fi
     if [[ -f "$cache/lunara-desktop-ready" ]] &&
        pgrep -u lunara -x kwin_x11 >/dev/null &&
        pgrep -u lunara -x plasmashell >/dev/null; then
+        [[ -c "$port" ]] || { echo LUNARA_DESKTOP_FAILED; exit 1; }
         echo LUNARA_DESKTOP_READY
+        if ! timeout 65 bash -c 'IFS= read -r command < "$1" && [[ "$command" == desktop-captured ]]' _ "$port"; then
+            echo "Timed out waiting for the host desktop capture"
+            echo LUNARA_DESKTOP_FAILED
+            exit 1
+        fi
+        touch /run/lunara-preview/desktop-captured
         for wait in {1..90}; do
             if [[ -f "$cache/lunara-preview-failed" ]]; then break; fi
             if [[ -f "$cache/lunara-settings-ready" ]] &&
                pgrep -u lunara -x lunara-settings >/dev/null; then
-                diagnostics
-                trap - EXIT
                 echo LUNARA_SETTINGS_READY
                 exit 0
             fi

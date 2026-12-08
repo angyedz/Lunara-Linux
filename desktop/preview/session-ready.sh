@@ -53,8 +53,12 @@ done
 /usr/lib/lunara/verify-x11 panel
 printf 'x11\n' > "$HOME/.cache/lunara-desktop-ready"
 
-# Keep the desktop visible while the host captures its first frame.
-sleep 30
+# Do not open Settings until the host has actually captured the desktop.
+for attempt in {1..100}; do
+    [[ -f /run/lunara-preview/desktop-captured ]] && break
+    sleep 1
+done
+[[ -f /run/lunara-preview/desktop-captured ]]
 QT_QUICK_BACKEND=software lunara-settings --theme dark --page appearance >"$HOME/.cache/lunara-settings-preview.log" 2>&1 &
 settings_pid=$!
 /usr/lib/lunara/verify-x11 settings "$settings_pid"

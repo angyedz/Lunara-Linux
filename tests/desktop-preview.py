@@ -1,4 +1,5 @@
 """Capture the actual QEMU framebuffer after the guest's X11 desktop is ready."""
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -80,17 +81,21 @@ def main():
     accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg"
     with tempfile.TemporaryDirectory() as work:
         qmp = Path(work) / "qmp.sock"
+        control = Path(work) / "control.sock"
         cmd = [
             "qemu-system-x86_64", "-m", "4096", "-smp", "2",
             "-accel", accel, "-display", "none", "-vga", "std",
             "-smbios", "type=1,product=Lunara CI Preview",
             "-serial", f"file:{log}", "-monitor", "none",
             "-qmp", f"unix:{qmp},server=on,wait=off",
+            "-chardev", f"socket,id=preview,path={control},server=on,wait=off",
+            "-device", "virtio-serial-pci",
+            "-device", "virtserialport,chardev=preview,name=org.lunara.preview",
             "-no-reboot", "-boot", "order=d", "-cdrom", str(iso),
             "-nic", "user,model=virtio-net-pci",
         ]
         print(f"Booting actual desktop ISO with {accel}", flush=True)
-        with (output / "qemu.log").open("wb") as errors:
+        with ExitStack() as stack, (output / "qemu.log").open("wb") as errors:
             vm = subprocess.Popen(cmd, stdout=errors, stderr=subprocess.STDOUT)
             try:
                 deadline = time.monotonic() + 720
@@ -102,15 +107,19 @@ def main():
                     serial = log.read_bytes() if log.exists() else b""
                     if not desktop_captured and b"LUNARA_DESKTOP_READY" in serial:
                         if panel_attempt_deadline is None:
-                            panel_attempt_deadline = time.monotonic() + 20
+                            panel_attempt_deadline = time.monotonic() + 40
                         capture(qmp, output / "desktop.png")
                         desktop_captured = panel_is_rendered(
                             output / "desktop.png", Path("build/branding/wallpaper.png"))
                         timeout = time.monotonic() >= panel_attempt_deadline
                         if not desktop_captured and (timeout or b"LUNARA_SETTINGS_READY" in serial):
-                            raise RuntimeError("Plasma panel did not paint before Settings opened")
+                            raise RuntimeError("Plasma panel did not paint before the capture deadline")
                         if desktop_captured:
                             print("Captured live KDE X11 desktop framebuffer", flush=True)
+                            channel = stack.enter_context(socket.socket(socket.AF_UNIX))
+                            channel.settimeout(10)
+                            channel.connect(str(control))
+                            channel.sendall(b"desktop-captured\n")
                     if desktop_captured and b"LUNARA_SETTINGS_READY" in serial:
                         capture(qmp, output / "settings.png")
                         assert_visible_changes(output / "desktop.png", output / "settings.png")
