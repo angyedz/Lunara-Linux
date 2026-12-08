@@ -7,6 +7,7 @@
 
 class SettingsBackend : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QVariantList extensions READ extensions NOTIFY extensionsChanged)
     Q_PROPERTY(QStringList modules READ modules NOTIFY modulesChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -35,6 +36,8 @@ public:
     Q_INVOKABLE void applyScheme(const QString &name);
     explicit SettingsBackend(QObject *parent = nullptr);
     QStringList modules() const { return m_modules; }
+    QVariantList extensions() const { return m_extensions; }
+    static QVariantList parseExtensions(const QByteArray &output);
     bool loading() const { return m_loading; }
     QString error() const { return m_error; }
     QString operatingSystem() const;
@@ -47,12 +50,16 @@ public:
 signals:
     void appearanceChanged();
     void modulesChanged();
+    void extensionsChanged();
     void loadingChanged();
     void errorChanged();
 private:
     void setError(const QString &error);
     void finishDiscovery();
     QProcess m_discovery;
+    QProcess m_extensionDiscovery;
+    QTimer m_extensionTimeout;
+    QVariantList m_extensions;
     QProcess m_appearance;
     QTimer m_appearanceTimeout;
     bool m_applying = false;

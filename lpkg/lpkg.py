@@ -55,6 +55,23 @@ def installed(package):
     return result.returncode == 0 and result.stdout == "installed"
 
 
+def apt_apply(args):
+    local = Path(__file__).with_name("runtime.py")
+    if not local.is_file():
+        sys.path.insert(0, "/usr/lib/lunara")
+    elif str(local.parent) not in sys.path:
+        sys.path.insert(0, str(local.parent))
+    import runtime
+    from apt_guard import check_plan
+    store = runtime.Store()
+    try:
+        with store.lock():
+            check_plan(args, store.entries())
+            run(args)
+    except runtime.Error as exc:
+        raise Error(str(exc)) from exc
+
+
 def apt_install(items, simulate=False, yes=False, only_upgrade=False):
     if not items:
         return
@@ -69,7 +86,7 @@ def apt_install(items, simulate=False, yes=False, only_upgrade=False):
         args.append("-y")
     if only_upgrade:
         args.append("--only-upgrade")
-    run(args + ["--no-remove", "install", "--"] + items)
+    (run if simulate else apt_apply)(args + ["--no-remove", "install", "--"] + items)
 
 
 def require_root():
@@ -107,7 +124,7 @@ def dispatch_engine(script, arguments):
 
 def parser():
     p = argparse.ArgumentParser(prog="lpkg")
-    p.add_argument("--version", action="version", version="lpkg 0.5.0")
+    p.add_argument("--version", action="version", version="lpkg 0.6.0")
     top = p.add_subparsers(dest="command", required=True)
     for command in ("install", "remove", "upgrade"):
         sub = top.add_parser(command)
@@ -145,11 +162,12 @@ def main():
                 apt_install(args.packages, yes=args.yes)
             elif args.command == "remove":
                 exact_packages(args.packages)
-                run([APT] + (["-y"] if args.yes else []) + ["remove", "--"] + args.packages)
+                apt_apply([APT] + (["-y"] if args.yes else []) + ["remove", "--"] + args.packages)
             elif args.command == "upgrade" and args.packages:
                 apt_install(args.packages, yes=args.yes, only_upgrade=True)
             else:
-                run([APT] + (["-y"] if getattr(args, "yes", False) else []) + [args.command])
+                execute = apt_apply if args.command == "upgrade" else run
+                execute([APT] + (["-y"] if getattr(args, "yes", False) else []) + [args.command])
     elif args.command == "list":
         run([DPKG, "-W"])
     elif args.command == "search":

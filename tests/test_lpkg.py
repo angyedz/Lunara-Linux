@@ -36,8 +36,7 @@ class TestLpkg(unittest.TestCase):
                 lpkg.apt_install(["g.t"])
 
     def test_targeted_upgrade(self):
-        with patch.object(lpkg, "run") as run, patch.object(lpkg, "installed", return_value=True):
-            run.return_value = "git\n"
+        with patch.object(lpkg, "run", return_value="git\n"), patch.object(lpkg, "apt_apply") as run, patch.object(lpkg, "installed", return_value=True):
             lpkg.apt_install(["git"], only_upgrade=True)
             run.assert_called_with([lpkg.APT, "--only-upgrade", "--no-remove", "install", "--", "git"])
         with patch.object(lpkg, "run", return_value="git\n"), patch.object(lpkg, "installed", return_value=False):

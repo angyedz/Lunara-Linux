@@ -96,16 +96,22 @@ def main():
             try:
                 deadline = time.monotonic() + 720
                 desktop_captured = False
+                panel_attempt_deadline = None
                 while time.monotonic() < deadline:
                     if vm.poll() is not None:
                         raise RuntimeError(f"QEMU exited early: {vm.returncode}")
                     serial = log.read_bytes() if log.exists() else b""
                     if not desktop_captured and b"LUNARA_DESKTOP_READY" in serial:
-                        time.sleep(3)
+                        if panel_attempt_deadline is None:
+                            panel_attempt_deadline = time.monotonic() + 20
                         capture(qmp, output / "desktop.png")
-                        assert_panel_rendered(output / "desktop.png", Path("build/branding/wallpaper.png"))
-                        print("Captured live KDE X11 desktop framebuffer", flush=True)
-                        desktop_captured = True
+                        desktop_captured = assert_panel_rendered(
+                            output / "desktop.png", Path("build/branding/wallpaper.png"))
+                        timeout = time.monotonic() >= panel_attempt_deadline
+                        if not desktop_captured and (timeout or b"LUNARA_SETTINGS_READY" in serial):
+                            raise RuntimeError("Plasma panel did not paint before Settings opened")
+                        if desktop_captured:
+                            print("Captured live KDE X11 desktop framebuffer", flush=True)
                     if desktop_captured and b"LUNARA_SETTINGS_READY" in serial:
                         capture(qmp, output / "settings.png")
                         assert_visible_changes(output / "desktop.png", output / "settings.png")

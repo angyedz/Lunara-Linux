@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "title": "Runtime demonstration",
+  "description": "An isolated example service with a declarative card in Lunara Settings."
+}

@@ -4,6 +4,7 @@
     "base": [
       "ubuntu-keyring",
       "ca-certificates",
+      "openssl",
       "systemd-sysv",
       "systemd-resolved",
       "dbus",
@@ -22,6 +23,7 @@
     "ready-to-use": [
       "ubuntu-keyring",
       "ca-certificates",
+      "openssl",
       "systemd-sysv",
       "systemd-resolved",
       "dbus",
@@ -78,6 +80,7 @@
     "build-my-system": [
       "ubuntu-keyring",
       "ca-certificates",
+      "openssl",
       "systemd-sysv",
       "systemd-resolved",
       "dbus",

@@ -7,9 +7,28 @@
 #include <QDir>
 #include <QStorageInfo>
 #include <QThread>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 SettingsBackend::SettingsBackend(QObject *parent) : QObject(parent)
 {
+    m_extensionTimeout.setSingleShot(true);
+    m_extensionTimeout.setInterval(5000);
+    connect(&m_extensionTimeout, &QTimer::timeout, &m_extensionDiscovery, &QProcess::kill);
+    connect(&m_extensionDiscovery, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
+        m_extensionTimeout.stop();
+        m_extensions = (code == 0 && status == QProcess::NormalExit)
+            ? parseExtensions(m_extensionDiscovery.readAllStandardOutput()) : QVariantList{};
+        emit extensionsChanged();
+    });
+    connect(&m_extensionDiscovery, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            m_extensionTimeout.stop();
+            m_extensions.clear();
+            emit extensionsChanged();
+        }
+    });
     m_appearanceTimeout.setSingleShot(true);
     m_appearanceTimeout.setInterval(10000);
     connect(&m_appearanceTimeout, &QTimer::timeout, &m_appearance, &QProcess::kill);
@@ -76,6 +95,31 @@ QStringList SettingsBackend::parseModules(const QString &output)
     return modules;
 }
 
+QVariantList SettingsBackend::parseExtensions(const QByteArray &output)
+{
+    QVariantList extensions;
+    if (output.size() > 262144) return extensions;
+    const auto doc = QJsonDocument::fromJson(output);
+    const auto root = doc.object();
+    const auto rows = root.value(QStringLiteral("extensions")).toArray();
+    if (root.value(QStringLiteral("schema")).toInt() != 1 || rows.size() > 256)
+        return extensions;
+    const QStringList keys = {QStringLiteral("id"), QStringLiteral("title"),
+                              QStringLiteral("description"), QStringLiteral("version"),
+                              QStringLiteral("mode")};
+    for (const auto &item : rows) {
+        const auto row = item.toObject();
+        QVariantMap values;
+        for (const auto &key : keys) {
+            const QString text = row.value(key).toString();
+            if (!text.isEmpty() && text.size() <= 480)
+                values.insert(key, text);
+        }
+        if (values.size() == keys.size()) extensions.append(values);
+    }
+    return extensions;
+}
+
 void SettingsBackend::setError(const QString &error)
 {
     if (m_error == error) return;
@@ -92,6 +136,11 @@ void SettingsBackend::finishDiscovery()
 
 void SettingsBackend::refresh()
 {
+    if (m_extensionDiscovery.state() == QProcess::NotRunning) {
+        m_extensionTimeout.start();
+        m_extensionDiscovery.start(QStringLiteral("/usr/bin/lpkg"),
+                                   {QStringLiteral("module"), QStringLiteral("settings-json")});
+    }
     if (m_loading || m_discovery.state() != QProcess::NotRunning) return;
     setError({});
     m_modules.clear();

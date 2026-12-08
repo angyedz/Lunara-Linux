@@ -49,6 +49,7 @@ L.AppWindow {
             {id:"access",title:qsTr("Accessibility"),description:qsTr("Make the computer easier to use."),items:[["kcm_access",qsTr("Accessibility"),qsTr("Keyboard and visual assistance")]]},
             {id:"apps",title:qsTr("Applications"),description:qsTr("Default applications and startup."),items:[["kcm_componentchooser",qsTr("Default applications"),qsTr("Browser, file manager and other defaults")],["kcm_filetypes",qsTr("File associations"),qsTr("Choose how files open")],["kcm_autostart",qsTr("Autostart"),qsTr("Applications launched on sign-in")]]},
             {id:"power",title:qsTr("Power & session"),description:qsTr("Energy and session preferences."),items:[["kcm_powerdevilprofilesconfig",qsTr("Power management"),qsTr("Sleep and energy profiles")],["kcm_smserver",qsTr("Desktop session"),qsTr("Login and logout behavior")]]},
+            {id:"extensions",title:qsTr("Lunara extensions"),description:qsTr("Optional modules managed by lpkg."),items:[]},
             {id:"about",title:qsTr("About"),description:qsTr("Your computer, at a glance."),items:[]}]}
     ]
     readonly property var allPages: groups.reduce((pages, group) => pages.concat(group.entries), [])
@@ -394,9 +395,53 @@ L.AppWindow {
                         }
                     }
                 }
-                Label { Layout.fillWidth:true; visible:window.page!=="about" && settingsBackend.error.length>0; text:settingsBackend.error; color:L.Theme.secondaryText; wrapMode:Text.WordWrap }
+                ColumnLayout {
+                    visible: window.page === "extensions"
+                    Layout.fillWidth: true
+                    Label {
+                        visible: settingsBackend.extensions.length === 0
+                        text: qsTr("No installed extensions expose a Settings card.")
+                        color: L.Theme.secondaryText
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                    Repeater {
+                        model: settingsBackend.extensions
+                        L.Card {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            ColumnLayout {
+                                width: parent.width
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.title
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: L.Theme.text
+                                    font.weight: Font.DemiBold
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.description
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: L.Theme.secondaryText
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.id + " " + modelData.version
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: L.Theme.secondaryText
+                                }
+                            }
+                        }
+                    }
+                    L.ActionButton { text: qsTr("Refresh"); onClicked: settingsBackend.refresh() }
+                }
+                Label { Layout.fillWidth:true; visible:window.page!=="about" && window.page!=="extensions" && settingsBackend.error.length>0; text:settingsBackend.error; color:L.Theme.secondaryText; wrapMode:Text.WordWrap }
                 RowLayout {
-                    visible:window.page!=="about"
+                    visible:window.page!=="about" && window.page!=="extensions"
                     Label { text:settingsBackend.loading?qsTr("Discovering installed modules…"):qsTr("Advanced controls use installed KDE modules."); color:L.Theme.secondaryText; Layout.fillWidth:true; wrapMode:Text.WordWrap }
                     L.ActionButton { text:qsTr("Refresh"); enabled:!settingsBackend.loading; onClicked:settingsBackend.refresh() }
                 }

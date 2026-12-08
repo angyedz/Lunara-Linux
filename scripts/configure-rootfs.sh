@@ -28,6 +28,10 @@ install -Dm644 "$repo/lpkg/examples/network-priority.json" "$root/usr/share/luna
 # Runtime bundles are independent of dpkg and stored on the normal filesystem.
 install -d -m755 "$root/var/lib/lunara/modules"
 install -Dm644 "$repo/lpkg/runtime.py" "$root/usr/lib/lunara/runtime.py"
+for engine in apt_guard.py ota.py module_api.py; do
+    install -Dm644 "$repo/lpkg/$engine" "$root/usr/lib/lunara/$engine"
+done
+install -Dm644 "$repo/lpkg/systemd/lunara-module-ota.timer" "$root/usr/lib/systemd/system/lunara-module-ota.timer"
 for unit in "$repo"/lpkg/systemd/*.service; do
     install -Dm644 "$unit" "$root/usr/lib/systemd/system/${unit##*/}"
 done

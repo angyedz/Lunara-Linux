@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply signed updates to quiescent Lunara extensions
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/lunara/module-ota/origin
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10min
+Environment=PYTHONNOUSERSITE=1
+ExecStart=/usr/bin/python3 -E /usr/bin/lpkg module ota apply --automatic

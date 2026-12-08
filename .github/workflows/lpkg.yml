@@ -1,7 +1,7 @@
 name: lpkg tests
 on:
   push:
-    branches: ['features/modular-system']
+    branches: ['features/modular-system', 'features/lmr-platform']
   pull_request:
     paths: ['lpkg/**', 'tests/test_*.py', 'config/**']
   workflow_dispatch:
@@ -24,11 +24,15 @@ jobs:
         run: |
           test "$(ps -p 1 -o comm=)" = systemd
           sudo install -Dm644 lpkg/runtime.py /usr/lib/lunara/runtime.py
+          sudo install -Dm755 lpkg/lpkg.py /usr/bin/lpkg
+          for engine in apt_guard.py ota.py module_api.py; do sudo install -Dm644 "lpkg/$engine" "/usr/lib/lunara/$engine"; done
+          sudo install -Dm644 lpkg/systemd/lunara-module-ota.timer /usr/lib/systemd/system/lunara-module-ota.timer
           for unit in lpkg/systemd/*.service; do sudo install -Dm644 "$unit" "/usr/lib/systemd/system/${unit##*/}"; done
           sudo systemctl daemon-reload
-          systemd-analyze verify lpkg/systemd/*.service
+          systemd-analyze verify lpkg/systemd/*.service lpkg/systemd/lunara-module-ota.timer
           python3 lpkg/build-module.py lpkg/examples/runtime-demo /tmp/runtime-demo.lmod
           sudo python3 lpkg/lpkg.py module install /tmp/runtime-demo.lmod --trust-code
+          python3 lpkg/lpkg.py module settings-json | python3 -c 'import json,sys; assert json.load(sys.stdin)["extensions"][0]["id"] == "runtime-demo"'
           sudo python3 lpkg/lpkg.py module enable runtime-demo
           sudo python3 lpkg/lpkg.py module start runtime-demo
           for i in $(seq 1 30); do

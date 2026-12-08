@@ -1,4 +1,4 @@
-# lpkg 0.5 — native packages and independent modules
+# lpkg 0.6 — native packages and independent modules
 
 Lunara is a conventional mutable Ubuntu system. APT/dpkg own Linux, KDE, audio,
 networking, drivers and ordinary applications. LMR is an optional extension
@@ -22,11 +22,9 @@ runtime bundles are removed by this change. Existing .lmod bundles remain compat
 The module command now invokes LMR; runtime and module runtime remain aliases.
 
 Modules may require DEBs; those packages are not owned by the module. Native
-APT operations do not rebuild or replace .lmod bundles. At module installation,
-upgrade and startup, LMR checks declared package presence, not ABI or version
-compatibility. An independently updated or removed package can break a module;
-version constraints and transaction coordination remain future work. Upstream
-security upgrades must not depend on an LMR release.
+APT operations do not rebuild or replace .lmod bundles. LMR checks presence and
+optional declared version bounds, not ABI compatibility. Native APT remains
+available independently; Ubuntu security updates do not depend on an LMR release.
 
 ## Local trusted system extensions (experimental)
 
@@ -63,8 +61,26 @@ The legacy lpkg runtime and lpkg module runtime aliases remain available. Enable
 
 To update a bundle, disable and stop it and its direct dependents first, then run `sudo lpkg module upgrade new.lmod --trust-code` (add --trust-root for native). The ID and mode and dependency/conflict sets must match the installed module, with a different version string. The code directory is atomically exchanged using Linux renameat2; unsupported filesystems fail without replacing it. The data directory and DEBs are not changed. The new service stays disabled/stopped until explicitly started. One previous code tree is retained in .previous-ID in the module store. Use `lpkg module history ID` to inspect the two versions and `sudo lpkg module rollback ID` to exchange them, while the module and direct dependents are disabled and stopped. Native and hybrid modes require their respective consent flags again. Removal deletes both code trees but leaves data. Rollback affects code only, not DEBs or data changes; the previous version may be incompatible with newer data. This is not a crash-durable multi-step transaction, automatic health-check rollback, semantic version comparison or data migration.
 
-Isolated mode uses DynamicUser, read-only host filesystem, private network/device/tmp namespaces, no capabilities, and a private writable state directory. It does not provide a separate distro root, hide all readable host files, or guarantee protection from untrusted code; review every bundle. Native mode runs as root and requires --trust-root in addition to --trust-code. It can change the host permanently; safe mode does not undo damage. Hybrid mode currently supports one explicit network permission: set mode to hybrid and permissions to ["network"], then install with --trust-code --allow-network. The service remains non-root with the isolated template's other restrictions, but uses the host network namespace (including localhost, outbound traffic and listening sockets). This is not an egress-only policy. No D-Bus or arbitrary host write permissions are granted. Remote bundle downloads/signatures, automatic updates, further hybrid permission types, desktop integration and a GUI are not implemented. All unit templates refuse startup with lunara.modules=off; normal DEB packages are unaffected.
+Isolated mode uses DynamicUser, read-only host filesystem, private network/device/tmp namespaces, no capabilities, and a private writable state directory. It does not provide a separate distro root, hide all readable host files, or guarantee protection from untrusted code; review every bundle. Native mode runs as root and requires --trust-root in addition to --trust-code. It can change the host permanently; safe mode does not undo damage. Hybrid mode currently supports one explicit network permission: set mode to hybrid and permissions to ["network"], then install with --trust-code --allow-network. The service remains non-root with the isolated template's other restrictions, but uses the host network namespace (including localhost, outbound traffic and listening sockets). This is not an egress-only policy. No D-Bus or arbitrary host write permissions are granted. Signed OTA and read-only Settings cards are described below. Further hybrid permissions and a GUI for privileged management are not implemented. All unit templates refuse startup with lunara.modules=off; normal DEB packages are unaffected.
 
 ## Roadmap
 
 Future extension types can add managed assets, configuration and narrow mount mechanisms with explicit ownership and recovery. Do not mount an overlay over all of /usr or /etc while dpkg is writing. Remote privileged extensions, arbitrary overlays, and automatic rollback are not implemented. Installer UX will offer Ready to use and Let me build my system; the optional package selections in this release are CLI metadata, not an installer. Ready-to-use currently corresponds to the existing desktop preview, not a complete consumer application bundle.
+
+## Platform integration (lpkg 0.6)
+
+- Modules own their code and data, not DEBs. The manifest's `packages` list
+  still names required native packages. Optionally add e.g.
+  `"package_versions":{"python3":{"min":"3.10","before":"4"}}`.
+  LMR checks installed versions on install, start, update and rollback using
+  Debian version ordering. lpkg also checks APT's simulated install, remove or
+  upgrade against installed modules. Bare APT and other frontends are not
+  intercepted; if they change dependencies, LMR checks compatibility on the
+  next launch. A concurrent bare APT invocation is outside lpkg's transaction.
+- Installed modules may ship `config/settings.json` containing only
+  `{"schema":1,"title":"…","description":"…"}`. Read it through
+  `lpkg module settings-json` (schema 1); Lunara Settings shows it under
+  **Lunara extensions**. These are plain-text cards, not arbitrary QML,
+  commands or privileged controls. Modules without a card stay unchanged.
+- See [OTA operations](../docs/module-ota.md) for signing, client enrollment,
+  upgrades, and rollback. Updates are opt-in and separate from native APT.

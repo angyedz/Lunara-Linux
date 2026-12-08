@@ -61,7 +61,7 @@ def relative_path(path):
 
 
 def validate(obj):
-    check(isinstance(obj, dict) and set(obj) - {"requires", "conflicts", "permissions"} == {
+    check(isinstance(obj, dict) and set(obj) - {"requires", "conflicts", "permissions", "package_versions"} == {
         "schema", "kind", "id", "name", "version", "mode", "entrypoint", "packages"
     }, "unexpected or missing runtime manifest fields")
     check(type(obj["schema"]) is int and obj["schema"] == 1
@@ -82,6 +82,19 @@ def validate(obj):
           and all(isinstance(p, str) and PACKAGE.fullmatch(p) for p in packages),
           "invalid DEB dependency list")
     check(len(set(packages)) == len(packages), "duplicate DEB dependency")
+    versions = obj.get("package_versions", {})
+    check(isinstance(versions, dict) and set(versions) <= set(packages),
+          "version constraints must reference listed packages")
+    for bounds in versions.values():
+        check(isinstance(bounds, dict) and bounds and set(bounds) <= {"min", "before"},
+              "invalid DEB version bounds")
+        for version in bounds.values():
+            check(isinstance(version, str) and re.fullmatch(r"[0-9][A-Za-z0-9.+:~\-]{0,127}", version),
+                  "invalid Debian version")
+            check(run(["/usr/bin/dpkg", "--validate-version", version],
+                      check_exit=False).returncode == 0, "invalid Debian version")
+        if "min" in bounds and "before" in bounds:
+            check(compare_versions(bounds["min"], "lt", bounds["before"]), "empty DEB version range")
     for field in ("requires", "conflicts"):
         values = obj.get(field, [])
         check(isinstance(values, list) and len(values) <= 64
@@ -97,6 +110,24 @@ def validate(obj):
 def read_manifest(path):
     with path.open("rb") as stream:
         return validate(json_load(stream.read(MAX_MANIFEST + 1)))
+
+
+def settings_descriptor(path):
+    if not path.exists():
+        return None
+    info = path.lstat()
+    check(stat.S_ISREG(info.st_mode) and not info.st_mode & 0o022,
+                  "settings descriptor must be a regular, non-writable file")
+    with path.open("rb") as stream:
+        obj = json_load(stream.read(MAX_MANIFEST + 1))
+    check(isinstance(obj, dict) and set(obj) == {"schema", "title", "description"}
+                  and type(obj["schema"]) is int and obj["schema"] == 1,
+                  "invalid Settings integration schema")
+    for field, limit in (("title", 80), ("description", 240)):
+        value = obj[field]
+        check(isinstance(value, str) and 0 < len(value) <= limit
+                      and value.isprintable(), "invalid Settings " + field)
+    return obj
 
 
 def unpack(bundle, target):
@@ -126,6 +157,7 @@ def unpack(bundle, target):
             destination.chmod(0o644)
         check(PurePosixPath("module.json") in seen, "missing module.json")
         manifest = read_manifest(target / "module.json")
+        settings_descriptor(target / "config/settings.json")
         entrypoint = target / manifest["entrypoint"]
         check(entrypoint.is_file(), "missing entrypoint")
         # Only bin files are executable; mode bits from ZIP are ignored.
@@ -140,14 +172,30 @@ def run(args, capture=False, check_exit=True):
                           stdout=subprocess.PIPE if capture else None)
 
 
+def compare_versions(left, operation, right):
+    result = run(["/usr/bin/dpkg", "--compare-versions", left, operation, right],
+                 check_exit=False)
+    check(result.returncode in (0, 1), "could not compare Debian versions")
+    return result.returncode == 0
+
+
+def installed_version(package):
+    result = run(["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "--", package],
+                 capture=True, check_exit=False)
+    fields = result.stdout.split()
+    return fields[1] if result.returncode == 0 and len(fields) == 2 and fields[0] == "installed" else None
+
+
+def compatible(manifest, package, version):
+    if version is None:
+        return False
+    bounds = manifest.get("package_versions", {}).get(package, {})
+    return (("min" not in bounds or compare_versions(version, "ge", bounds["min"]))
+            and ("before" not in bounds or compare_versions(version, "lt", bounds["before"])))
+
+
 def missing_packages(manifest):
-    missing = []
-    for package in manifest["packages"]:
-        result = run(["/usr/bin/dpkg-query", "-W", "-f=$" + "{db:Status-Status}", package],
-                     capture=True, check_exit=False)
-        if result.returncode or result.stdout != "installed":
-            missing.append(package)
-    return missing
+    return [p for p in manifest["packages"] if not compatible(manifest, p, installed_version(p))]
 
 
 def unit(manifest):
@@ -327,12 +375,20 @@ class Store:
             exchange(self.previous_path(key), self.directory / key)
             return previous
 
-    def upgrade(self, bundle, trust_root=False, allow_network=False):
+    def upgrade(self, bundle, trust_root=False, allow_network=False, *, expected=None):
         with self.lock():
             temp = Path(tempfile.mkdtemp(prefix=".upgrade-", dir=self.directory))
             try:
                 obj = unpack(bundle, temp)
+                if expected is not None:
+                    key, old_version, new_version = expected
+                    check((obj["id"], obj["version"]) == (key, new_version),
+                          "signed catalog does not match bundle identity")
                 previous = self.get(obj["id"])
+                if expected is not None:
+                    check(previous["version"] == old_version
+                          and compare_versions(obj["version"], "gt", previous["version"]),
+                          "installed version changed or OTA would downgrade")
                 check(obj["mode"] == previous["mode"], "mode change requires reinstall")
                 check(obj["mode"] != "hybrid" or allow_network,
                       "hybrid modules require explicit --allow-network")
@@ -406,6 +462,13 @@ def main():
     parser = argparse.ArgumentParser(prog="lpkg module")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list")
+    sub.add_parser("settings-json", help="read-only application integration API")
+    ota = sub.add_parser("ota", help="signed updates for an existing module")
+    ota_sub = ota.add_subparsers(dest="ota_action", required=True)
+    ota_sub.add_parser("check")
+    apply = ota_sub.add_parser("apply")
+    apply.add_argument("id", nargs="?")
+    apply.add_argument("--automatic", action="store_true")
     for action in ("install", "upgrade"):
         imp = sub.add_parser(action, help=action + " a reviewed local .lmod ZIP bundle")
         imp.add_argument("bundle", type=Path)
@@ -426,6 +489,19 @@ def main():
     store = Store()
     if args.action == "run-service":
         launch(store, args.id, args.mode)
+        return
+    if args.action == "settings-json":
+        sys.modules.setdefault("runtime", sys.modules[__name__])
+        from module_api import settings
+        print(json.dumps(settings(store), ensure_ascii=False))
+        return
+    if args.action == "ota":
+        sys.modules.setdefault("runtime", sys.modules[__name__])
+        from ota import Error as OTAError, execute
+        try:
+            execute(store, args)
+        except OTAError as exc:
+            raise Error(str(exc)) from exc
         return
     if args.action == "list":
         for obj in store.entries():
