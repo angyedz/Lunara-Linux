@@ -40,6 +40,7 @@ A package upgrade replaces program files, not installed modules, runtime data,
 local enrollment, or systemd enablement links. The package does not configure
 an APT repository; a signed Lunara repository is a separate release step. The
 first install on an older image can take ownership of the formerly copied files.
+See [the signed APT rehearsal](../docs/lpkg-apt.md) for the disposable test.
 
 ## Local trusted system extensions (experimental)
 

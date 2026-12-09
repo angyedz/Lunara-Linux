@@ -7,6 +7,7 @@ version=${2:-$(cat "$repo/lpkg/deb-version")}
 dpkg --validate-version "$version"
 mkdir -p "$(dirname "$output")"
 stage=$(mktemp -d)
+chmod 0755 "$stage"
 trap 'rm -rf -- "$stage"' EXIT
 
 install -d -m755 "$stage/DEBIAN"
