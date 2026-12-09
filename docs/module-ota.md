@@ -51,3 +51,13 @@ stopped and disabled modules and does not stop or start services. It skips an
 automatic retry after rollback; a manual OTA can retry. Live restart, health
 checks and multi-module atomic transactions are not included. Recovery mode
 (`lunara.modules=off`) suppresses OTA application and Settings cards.
+
+
+## Testing the HTTPS update path
+
+The `lmr-https` CI job installs the real `lunara-lpkg` package on a disposable
+systemd runner and serves a signed fixture on loopback HTTPS. It uses a short-
+lived CA trusted only by the test service, checks enrollment and running-module
+deferral, then checks signature rejection, upgrade, rollback and data retention.
+No public OTA source or production signing key is needed. The test deliberately
+refuses to proceed over existing OTA configuration or demo state.

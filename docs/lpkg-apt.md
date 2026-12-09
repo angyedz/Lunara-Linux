@@ -7,16 +7,21 @@ to fetch the image and Ubuntu build dependencies are required. Set
 `LUNARA_APT_TEST_IMAGE` to override the Ubuntu image.
 
 The disposable container builds two Debian revisions of `lunara-lpkg` and
-serves them from a temporary flat `file:` APT archive. The test uses APT's
-normal `InRelease` signature verification and a source-specific
-`signed-by=` keyring. It installs version one normally, rejects metadata
-signed by a second, untrusted key, then signs the same metadata with the
-trusted key and upgrades to version two. It checks dpkg ownership and
-version plus a persistent state marker. This checks package distribution;
-it does not replace the real systemd lifecycle and module-data test in CI.
+serves them from a temporary APT archive over loopback HTTPS. APT verifies
+the server identity and certificate using a temporary CA scoped to the
+loopback host. It checks the archive signature separately, using a
+source-specific `signed-by=` keyring.
+
+The test installs version one normally, rejects metadata signed by an
+untrusted key, then signs the same metadata with the trusted key and
+verifies that a wrong CA still prevents the HTTPS connection. With both
+trust checks passing, APT upgrades to version two. The test checks dpkg
+ownership and version plus a persistent state marker. This checks package
+distribution; it does not replace the real systemd lifecycle and module-data
+test in CI.
 
 The test does **not** create a production key, publish a feed, add a source
-to the ISO, or verify HTTPS deployment. Ubuntu remains the source for native
+to the ISO, or verify a public HTTPS deployment. Ubuntu remains the source for native
 system packages, and `.lmod` updates remain separate. For a production APT
 feed, scope the public key to the Lunara source, keep the signing key out of
 Git, and publish signed metadata with the corresponding package files only

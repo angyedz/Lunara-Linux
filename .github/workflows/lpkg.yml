@@ -3,7 +3,7 @@ on:
   push:
     branches: ['features/modular-system', 'features/lmr-platform']
   pull_request:
-    paths: ['lpkg/**', 'tests/test_*.py', 'config/**', 'scripts/build-lpkg-deb.sh', 'scripts/test-lpkg-apt.sh', '.github/workflows/lpkg.yml']
+    paths: ['lpkg/**', 'tests/test_*.py', 'config/**', 'scripts/build-lpkg-deb.sh', 'scripts/test-lpkg-apt.sh', 'scripts/test-lmr-https.sh', '.github/workflows/lpkg.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -116,4 +116,22 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: bash scripts/test-lpkg-apt.sh
+      - name: Verify signed archive and TLS trust
+        run: bash scripts/test-lpkg-apt.sh
+
+
+  lmr-https:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install the built Lunara package
+        run: |
+          test "$(ps -p 1 -o comm=)" = systemd
+          make deb
+          sudo apt-get install -y --no-install-recommends ./dist/lunara-lpkg.deb
+          sudo systemctl daemon-reload
+      - name: Verify signed module OTA over HTTPS and roll back
+        run: sudo bash scripts/test-lmr-https.sh --disposable-runner
