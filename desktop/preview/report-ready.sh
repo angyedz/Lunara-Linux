@@ -18,10 +18,12 @@ for attempt in {1..180}; do
     if [[ -f "$cache/lunara-desktop-ready" ]] &&
        pgrep -u lunara -x kwin_x11 >/dev/null &&
        pgrep -u lunara -x plasmashell >/dev/null; then
-        [[ -c "$port" ]] || { echo LUNARA_DESKTOP_FAILED; exit 1; }
+        [[ -c "$port" ]] || { echo LUNARA_PREVIEW_CONTROL_MISSING; echo LUNARA_DESKTOP_FAILED; exit 1; }
         echo LUNARA_DESKTOP_READY
-        if ! timeout 65 bash -c 'IFS= read -r command < "$1" && [[ "$command" == desktop-captured ]]' _ "$port"; then
-            echo "Timed out waiting for the host desktop capture"
+        if timeout 65 bash -c 'IFS= read -r command < "$1" && [[ "$command" == desktop-captured ]]' _ "$port"; then
+            echo LUNARA_DESKTOP_CAPTURE_ACKED
+        else
+            echo "LUNARA_PREVIEW_CAPTURE_ACK_FAILED status=$?"
             echo LUNARA_DESKTOP_FAILED
             exit 1
         fi

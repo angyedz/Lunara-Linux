@@ -27,6 +27,25 @@ def command(stream, name, arguments=None):
             return reply["return"]
 
 
+def connect_preview_control(path, timeout=15):
+    """Connect before the guest reads virtio; a disconnected host yields EOF."""
+    deadline = time.monotonic() + timeout
+    while True:
+        channel = socket.socket(socket.AF_UNIX)
+        channel.settimeout(10)
+        try:
+            channel.connect(str(path))
+            return channel
+        except (FileNotFoundError, ConnectionRefusedError) as error:
+            channel.close()
+            if time.monotonic() >= deadline:
+                raise RuntimeError("QEMU preview control socket never opened") from error
+            time.sleep(0.1)
+        except BaseException:
+            channel.close()
+            raise
+
+
 def capture(qmp, destination):
     with socket.socket(socket.AF_UNIX) as connection:
         connection.settimeout(15)
@@ -98,6 +117,7 @@ def main():
         with ExitStack() as stack, (output / "qemu.log").open("wb") as errors:
             vm = subprocess.Popen(cmd, stdout=errors, stderr=subprocess.STDOUT)
             try:
+                channel = stack.enter_context(connect_preview_control(control))
                 deadline = time.monotonic() + 720
                 desktop_captured = False
                 panel_attempt_deadline = None
@@ -105,6 +125,9 @@ def main():
                     if vm.poll() is not None:
                         raise RuntimeError(f"QEMU exited early: {vm.returncode}")
                     serial = log.read_bytes() if log.exists() else b""
+                    if b"LUNARA_DESKTOP_FAILED" in serial:
+                        phase = "opening Settings" if desktop_captured else "preparing the desktop"
+                        raise RuntimeError(f"Guest preview failed while {phase}; see serial.log")
                     if not desktop_captured and b"LUNARA_DESKTOP_READY" in serial:
                         if panel_attempt_deadline is None:
                             panel_attempt_deadline = time.monotonic() + 40
@@ -116,17 +139,12 @@ def main():
                             raise RuntimeError("Plasma panel did not paint before the capture deadline")
                         if desktop_captured:
                             print("Captured live KDE X11 desktop framebuffer", flush=True)
-                            channel = stack.enter_context(socket.socket(socket.AF_UNIX))
-                            channel.settimeout(10)
-                            channel.connect(str(control))
                             channel.sendall(b"desktop-captured\n")
                     if desktop_captured and b"LUNARA_SETTINGS_READY" in serial:
                         capture(qmp, output / "settings.png")
                         assert_visible_changes(output / "desktop.png", output / "settings.png")
                         print("Captured live Lunara Settings inside QEMU", flush=True)
                         return
-                    if b"LUNARA_DESKTOP_FAILED" in serial:
-                        raise RuntimeError("Guest did not reach a working KDE X11 desktop")
                     time.sleep(2)
                 raise RuntimeError("Desktop readiness timed out")
             except Exception:
@@ -136,7 +154,11 @@ def main():
                     except Exception as error:
                         print(f"Diagnostic capture failed: {error}", file=sys.stderr)
                 if log.exists():
-                    print(log.read_text(errors="replace")[-16000:], file=sys.stderr)
+                    serial_text = log.read_text(errors="replace")
+                    for line in serial_text.splitlines():
+                        if "LUNARA_" in line:
+                            print(line, file=sys.stderr)
+                    print(serial_text[-16000:], file=sys.stderr)
                 raise
             finally:
                 if vm.poll() is None:
