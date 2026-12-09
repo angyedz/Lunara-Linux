@@ -1,10 +1,14 @@
-.PHONY: iso test check
+.PHONY: iso deb test check
 
 iso:
 	mkdir -p dist
 	sudo bash scripts/build-iso.sh
 
+deb:
+	bash scripts/build-lpkg-deb.sh dist/lunara-lpkg.deb
+
 check:
+	bash -n scripts/build-lpkg-deb.sh
 	bash -n scripts/build-iso.sh
 	bash -n scripts/configure-rootfs.sh
 	bash -n rootfs/usr/lib/lunara/smoke-check

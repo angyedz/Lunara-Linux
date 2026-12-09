@@ -3,7 +3,7 @@ on:
   push:
     branches: ['features/modular-system', 'features/lmr-platform']
   pull_request:
-    paths: ['lpkg/**', 'tests/test_*.py', 'config/**']
+    paths: ['lpkg/**', 'tests/test_*.py', 'config/**', 'scripts/build-lpkg-deb.sh', '.github/workflows/lpkg.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,62 +23,88 @@ jobs:
       - name: Exercise runtime lifecycle with real systemd
         run: |
           test "$(ps -p 1 -o comm=)" = systemd
-          sudo install -Dm644 lpkg/runtime.py /usr/lib/lunara/runtime.py
-          sudo install -Dm755 lpkg/lpkg.py /usr/bin/lpkg
-          for engine in apt_guard.py ota.py module_api.py; do sudo install -Dm644 "lpkg/$engine" "/usr/lib/lunara/$engine"; done
-          sudo install -Dm644 lpkg/systemd/lunara-module-ota.timer /usr/lib/systemd/system/lunara-module-ota.timer
-          for unit in lpkg/systemd/*.service; do sudo install -Dm644 "$unit" "/usr/lib/systemd/system/${unit##*/}"; done
+          make deb
+          version=$(dpkg-deb -f dist/lunara-lpkg.deb Version)
+          bash scripts/build-lpkg-deb.sh dist/lunara-lpkg-upgrade.deb "${version}+ci1"
+          sudo apt-get install -y --no-install-recommends ./dist/lunara-lpkg.deb
+          dpkg-query -S /usr/bin/lpkg | grep -Fx 'lunara-lpkg: /usr/bin/lpkg'
+          dpkg-query -W -f='${Version}\n' lunara-lpkg | grep -Fx "$version"
+          lpkg --version
           sudo systemctl daemon-reload
           systemd-analyze verify lpkg/systemd/*.service lpkg/systemd/lunara-module-ota.timer
           python3 lpkg/build-module.py lpkg/examples/runtime-demo /tmp/runtime-demo.lmod
-          sudo python3 lpkg/lpkg.py module install /tmp/runtime-demo.lmod --trust-code
+          sudo lpkg module install /tmp/runtime-demo.lmod --trust-code
           python3 lpkg/lpkg.py module settings-json | python3 -c 'import json,sys; assert json.load(sys.stdin)["extensions"][0]["id"] == "runtime-demo"'
-          sudo python3 lpkg/lpkg.py module enable runtime-demo
-          sudo python3 lpkg/lpkg.py module start runtime-demo
+          sudo lpkg module enable runtime-demo
+          sudo lpkg module start runtime-demo
           for i in $(seq 1 30); do
             if sudo test -f /var/lib/lunara-runtime/runtime-demo/ready; then break; fi
             sleep 1
           done
           sudo systemctl is-active lunara-module-isolated@runtime-demo.service
           sudo grep -Ex 'uid=[1-9][0-9]*' /var/lib/lunara-runtime/runtime-demo/ready
-          sudo python3 lpkg/lpkg.py module disable runtime-demo
+          unit=lunara-module-isolated@runtime-demo.service
+          pid_before=$(systemctl show -p MainPID --value "$unit")
+          sudo systemctl is-enabled "$unit"
+          manifest=/var/lib/lunara/modules/runtime-demo/module.json
+          data=/var/lib/lunara-runtime/runtime-demo/upgrade-marker
+          sudo cp -- "$manifest" /tmp/lunara-runtime-manifest-before
+          printf 'retained across lpkg upgrade\n' | sudo tee "$data"
+          sudo apt-get install -y --no-install-recommends --only-upgrade ./dist/lunara-lpkg-upgrade.deb
+          dpkg-query -W -f='${Version}\n' lunara-lpkg | grep -Fx "${version}+ci1"
+          sudo systemctl is-active "$unit"
+          sudo systemctl is-enabled "$unit"
+          test "$(systemctl show -p MainPID --value "$unit")" = "$pid_before"
+          sudo cmp "$manifest" /tmp/lunara-runtime-manifest-before
+          sudo grep -Fx 'retained across lpkg upgrade' "$data"
+          sudo lpkg module inspect runtime-demo | grep '"version": "1.0.0"'
+          sudo lpkg module disable runtime-demo
           if sudo systemctl is-active --quiet lunara-module-isolated@runtime-demo.service; then exit 1; fi
           python3 lpkg/build-module.py lpkg/examples/runtime-consumer /tmp/runtime-consumer.lmod
-          sudo python3 lpkg/lpkg.py module install /tmp/runtime-consumer.lmod --trust-code
-          sudo python3 lpkg/lpkg.py module start runtime-consumer
+          sudo lpkg module install /tmp/runtime-consumer.lmod --trust-code
+          sudo lpkg module start runtime-consumer
           sudo systemctl is-active lunara-module-isolated@runtime-consumer.service
           sudo systemctl is-active lunara-module-isolated@runtime-demo.service
-          sudo python3 lpkg/lpkg.py module stop runtime-demo
+          sudo lpkg module stop runtime-demo
           if sudo systemctl is-active --quiet lunara-module-isolated@runtime-consumer.service; then exit 1; fi
-          if sudo python3 lpkg/lpkg.py module remove runtime-demo; then exit 1; fi
-          sudo python3 lpkg/lpkg.py module remove runtime-consumer
+          if sudo lpkg module remove runtime-demo; then exit 1; fi
+          sudo lpkg module remove runtime-consumer
           cp -r lpkg/examples/runtime-demo /tmp/runtime-v2
           python3 -c 'import json,pathlib; p=pathlib.Path("/tmp/runtime-v2/module.json"); d=json.loads(p.read_text()); d["version"]="2.0.0"; p.write_text(json.dumps(d))'
           python3 lpkg/build-module.py /tmp/runtime-v2 /tmp/runtime-v2.lmod
-          sudo python3 lpkg/lpkg.py module upgrade /tmp/runtime-v2.lmod --trust-code
-          sudo python3 lpkg/lpkg.py module inspect runtime-demo | grep '"version": "2.0.0"'
-          sudo python3 lpkg/lpkg.py module history runtime-demo | grep "previous 1.0.0"
-          sudo python3 lpkg/lpkg.py module rollback runtime-demo
-          sudo python3 lpkg/lpkg.py module inspect runtime-demo | grep '"version": "1.0.0"'
+          sudo lpkg module upgrade /tmp/runtime-v2.lmod --trust-code
+          sudo lpkg module inspect runtime-demo | grep '"version": "2.0.0"'
+          sudo lpkg module history runtime-demo | grep "previous 1.0.0"
+          sudo lpkg module rollback runtime-demo
+          sudo lpkg module inspect runtime-demo | grep '"version": "1.0.0"'
           sudo test -f /var/lib/lunara-runtime/runtime-demo/ready
-          sudo python3 lpkg/lpkg.py module start runtime-demo
+          sudo lpkg module start runtime-demo
           sudo systemctl is-active lunara-module-isolated@runtime-demo.service
-          sudo python3 lpkg/lpkg.py module stop runtime-demo
-          sudo python3 lpkg/lpkg.py module remove runtime-demo
+          sudo lpkg module stop runtime-demo
+          sudo lpkg module remove runtime-demo
           sudo test ! -e /var/lib/lunara/modules/runtime-demo
           sudo test -f /var/lib/lunara-runtime/runtime-demo/ready
 
       - name: Exercise hybrid network module with real systemd
         run: |
           python3 lpkg/build-module.py lpkg/examples/runtime-network /tmp/runtime-network.lmod
-          if sudo python3 lpkg/lpkg.py module install /tmp/runtime-network.lmod --trust-code; then exit 1; fi
-          sudo python3 lpkg/lpkg.py module install /tmp/runtime-network.lmod --trust-code --allow-network
-          sudo python3 lpkg/lpkg.py module start runtime-network
+          if sudo lpkg module install /tmp/runtime-network.lmod --trust-code; then exit 1; fi
+          sudo lpkg module install /tmp/runtime-network.lmod --trust-code --allow-network
+          sudo lpkg module start runtime-network
           for i in $(seq 1 30); do
             if sudo test -f /var/lib/lunara-runtime/runtime-network/network-ready; then break; fi
             sleep 1
           done
           sudo grep -Ex 'uid=[1-9][0-9]*' /var/lib/lunara-runtime/runtime-network/ready
           sudo test -f /var/lib/lunara-runtime/runtime-network/network-ready
-          sudo python3 lpkg/lpkg.py module stop runtime-network
-          sudo python3 lpkg/lpkg.py module remove runtime-network
+          sudo lpkg module stop runtime-network
+          sudo lpkg module remove runtime-network
+
+
+      - name: Upload tested lunara-lpkg package
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunara-lpkg-deb
+          path: dist/lunara-lpkg.deb
+          if-no-files-found: error
+          retention-days: 7

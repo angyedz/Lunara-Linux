@@ -17,21 +17,11 @@ if [[ ${LUNARA_PROFILE:-base} == desktop ]]; then
     bash "$repo/desktop/preview/configure.sh" "$root"
 fi
 
-# Install lpkg. The native OS needs no module registry or registration.
-install -Dm755 "$repo/lpkg/lpkg.py" "$root/usr/bin/lpkg"
-install -Dm644 "$repo/lpkg/profiles.json" "$root/usr/share/lunara/profiles.json"
-
-install -Dm644 "$repo/lpkg/extensions.py" "$root/usr/lib/lunara/extensions.py"
-install -Dm755 "$repo/lpkg/lunara-modules-generator" "$root/usr/lib/systemd/system-generators/lunara-modules"
-install -Dm644 "$repo/lpkg/examples/network-priority.json" "$root/usr/share/lunara/modules/examples/network-priority.json"
-
-# Runtime bundles are independent of dpkg and stored on the normal filesystem.
-install -d -m755 "$root/var/lib/lunara/modules"
-install -Dm644 "$repo/lpkg/runtime.py" "$root/usr/lib/lunara/runtime.py"
-for engine in apt_guard.py ota.py module_api.py; do
-    install -Dm644 "$repo/lpkg/$engine" "$root/usr/lib/lunara/$engine"
-done
-install -Dm644 "$repo/lpkg/systemd/lunara-module-ota.timer" "$root/usr/lib/systemd/system/lunara-module-ota.timer"
-for unit in "$repo"/lpkg/systemd/*.service; do
-    install -Dm644 "$unit" "$root/usr/lib/systemd/system/${unit##*/}"
-done
+# Use the target dpkg so the ISO records ownership and future APT upgrades
+# replace the same files. No persistent module state is owned by the package.
+deb=${LUNARA_LPKG_DEB:?build the lpkg package before configuring the rootfs}
+inside=$(mktemp "$root/tmp/lunara-lpkg.XXXXXXXX.deb")
+trap 'rm -f -- "$inside"' EXIT
+install -m644 "$deb" "$inside"
+chroot "$root" dpkg -i "/tmp/${inside##*/}"
+test "$(chroot "$root" dpkg-query -W -f='${db:Status-Status}' lunara-lpkg)" = installed

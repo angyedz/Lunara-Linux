@@ -26,6 +26,21 @@ APT operations do not rebuild or replace .lmod bundles. LMR checks presence and
 optional declared version bounds, not ABI compatibility. Native APT remains
 available independently; Ubuntu security updates do not depend on an LMR release.
 
+## Installing and updating lpkg itself
+
+New ISO builds install `lunara-lpkg` through dpkg. Build a local package with
+`make deb` and install or update it with
+`sudo apt install ./dist/lunara-lpkg.deb` on a Lunara system. To verify ownership
+and the Debian package version, use `dpkg-query -S /usr/bin/lpkg` and
+`dpkg-query -W lunara-lpkg`. Already-running module services are not restarted
+by this package. If systemd unit definitions change, reload them with
+`sudo systemctl daemon-reload` before restarting a module yourself.
+
+A package upgrade replaces program files, not installed modules, runtime data,
+local enrollment, or systemd enablement links. The package does not configure
+an APT repository; a signed Lunara repository is a separate release step. The
+first install on an older image can take ownership of the formerly copied files.
+
 ## Local trusted system extensions (experimental)
 
 Magisk-inspired local extensions are implemented for systemd drop-ins only. They are separate from DEB packages and the runtime bundle engine. Import requires explicit root trust and stores the reviewed JSON disabled. The example changes only NetworkManager's process priority.

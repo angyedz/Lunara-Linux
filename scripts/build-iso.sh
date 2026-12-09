@@ -25,6 +25,8 @@ keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
 
 # Let mmdebstrap manage package installation, mounts and cleanup.
 export LUNARA_REPO="$repo"
+export LUNARA_LPKG_DEB="$work/lunara-lpkg.deb"
+bash "$repo/scripts/build-lpkg-deb.sh" "$LUNARA_LPKG_DEB"
 mmdebstrap --mode=root --variant=apt --architectures=amd64 \
     --aptopt='APT::Install-Recommends "false"' \
     --include="$packages" \
