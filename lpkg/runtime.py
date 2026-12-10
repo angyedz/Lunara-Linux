@@ -130,6 +130,22 @@ def settings_descriptor(path):
     return obj
 
 
+def mkdir_code(path):
+    """Create readable code directories without altering existing directories."""
+    try:
+        path.mkdir(mode=0o700)
+    except FileNotFoundError:
+        mkdir_code(path.parent)
+        mkdir_code(path)
+    except FileExistsError:
+        if not path.is_dir():
+            raise
+    else:
+        # The installed code is read-only to DynamicUser, even if the
+        # administrator installs it with a restrictive umask.
+        path.chmod(0o755)
+
+
 def unpack(bundle, target):
     """Extract only bounded, regular files. Never trust archive permissions."""
     with zipfile.ZipFile(bundle) as archive:
@@ -149,7 +165,7 @@ def unpack(bundle, target):
                   (len(path.parts) >= 2 and path.parts[0] in DIRS),
                   "unsupported bundle path: " + str(path))
             destination = target / path
-            destination.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            mkdir_code(destination.parent)
             with archive.open(item) as source, destination.open("xb") as out:
                 data = source.read(MAX_FILE + 1)
                 check(len(data) == item.file_size and len(data) <= MAX_FILE, "invalid file size")
@@ -289,7 +305,7 @@ class Store:
 
     @contextlib.contextmanager
     def lock(self):
-        self.directory.mkdir(mode=0o755, parents=True, exist_ok=True)
+        mkdir_code(self.directory)
         with (self.directory / ".lock").open("a") as stream:
             fcntl.flock(stream, fcntl.LOCK_EX)
             yield

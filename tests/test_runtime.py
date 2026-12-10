@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import stat
 import tempfile
@@ -43,6 +44,23 @@ class RuntimeTest(unittest.TestCase):
         with patch.object(rt, "unit_state", return_value={"ActiveState": "inactive", "UnitFileState": "disabled"}):
             self.store.remove(obj["id"])
         self.assertEqual(self.store.entries(), [])
+
+    def test_restrictive_umask_does_not_hide_installed_code(self):
+        store = rt.Store(self.root / "lunara" / "modules", self.root / "units")
+        mask = os.umask(0o077)
+        try:
+            with patch.object(rt, "missing_packages", return_value=[]):
+                obj = store.install(self.bundle(extra=("bin/sub/helper", "#!/bin/sh\n")))
+        finally:
+            os.umask(mask)
+        installed = store.directory / obj["id"]
+        for path in (store.directory.parent, store.directory, installed,
+                     installed / "bin", installed / "bin/sub"):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o755, path)
+        self.assertEqual(stat.S_IMODE((installed / "module.json").stat().st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE((installed / "bin/sub/helper").stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((store.directory / ".lock").stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.root.stat().st_mode), 0o700)
 
     def test_native_requires_explicit_trust(self):
         with patch.object(rt, "missing_packages", return_value=[]):

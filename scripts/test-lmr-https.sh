@@ -118,6 +118,7 @@ PY
 python3 lpkg/build-module.py "$work/demo" "$work/demo-1.lmod"
 /usr/bin/lpkg module install "$work/demo-1.lmod" --trust-code
 installed=true
+namei -l -- "$bundle_dir/module.json" "$bundle_dir/bin/worker"
 cp -- "$work/demo/bin/worker" "$work/worker-1"
 python3 - "$work/demo/module.json" <<'PY'
 import json
@@ -194,17 +195,27 @@ systemctl start "$ota_unit"
 assert_version 1.0.0
 test ! -s "$work/requests.log"
 
-# The demo creates real persisted data as its DynamicUser.
+# Require a fresh write by the actual DynamicUser on each launch.
 lpkg=/usr/bin/lpkg
-"$lpkg" module start "$module"
-for _ in {1..100}; do
-    [[ -s "$state/ready" ]] && break
-    sleep 0.1
-done
-systemctl is-active --quiet "$module_unit"
-grep -Eq '^uid=[1-9][0-9]*$' "$state/ready"
+start_and_verify_worker() {
+    local since
+    since=$(date +%s%N)
+    "$lpkg" module start "$module"
+    for _ in {1..100}; do
+        if [[ -s "$state/ready" ]] && python3 -c             'import os,sys; assert os.stat(sys.argv[1]).st_mtime_ns >= int(sys.argv[2])'             "$state/ready" "$since" 2>/dev/null; then
+            systemctl is-active --quiet "$module_unit"
+            grep -Eq '^uid=[1-9][0-9]*$' "$state/ready"
+            return
+        fi
+        sleep 0.1
+    done
+    echo "Demo worker did not write its ready marker" >&2
+    return 1
+}
+start_and_verify_worker
 inode=$(stat -Lc '%d:%i' "$state/ready")
-cp -- "$state/ready" "$work/ready.before"
+printf '%s\n' 'module data retained' > "$state/persistence-test"
+cp -- "$state/persistence-test" "$work/data.before"
 printf '%s\n' "$module" > "$config/allowed-modules"
 
 # It may fetch the signed catalog, but a running module must not be updated.
@@ -238,14 +249,20 @@ assert_version 2.0.0
 "$lpkg" module history "$module" | grep -Fx 'previous 1.0.0'
 grep -Eq '^/bundles/[0-9a-f]{64}\.lmod$' "$work/requests.log"
 cmp "$work/demo/bin/worker" "$bundle_dir/bin/worker"
-cmp "$work/ready.before" "$state/ready"
+cmp "$work/data.before" "$state/persistence-test"
 test "$(stat -Lc '%d:%i' "$state/ready")" = "$inode"
+start_and_verify_worker
+test "$(stat -Lc '%d:%i' "$state/ready")" = "$inode"
+"$lpkg" module stop "$module"
 
 "$lpkg" module rollback "$module"
 assert_version 1.0.0
 cmp "$work/worker-1" "$bundle_dir/bin/worker"
-cmp "$work/ready.before" "$state/ready"
+cmp "$work/data.before" "$state/persistence-test"
 test "$(stat -Lc '%d:%i' "$state/ready")" = "$inode"
+start_and_verify_worker
+test "$(stat -Lc '%d:%i' "$state/ready")" = "$inode"
+"$lpkg" module stop "$module"
 before=$(grep -c '^/bundles/' "$work/requests.log")
 systemctl start "$ota_unit"
 assert_version 1.0.0
