@@ -3,7 +3,7 @@ on:
   push:
     branches: ['features/modular-system', 'features/lmr-platform']
   pull_request:
-    paths: ['lpkg/**', 'tests/test_*.py', 'config/**', 'scripts/build-lpkg-deb.sh', 'scripts/test-lpkg-apt.sh', 'scripts/test-lmr-https.sh', '.github/workflows/lpkg.yml']
+    paths: ['lpkg/**', 'tests/test_*.py', 'config/**', 'scripts/build-lpkg-deb.sh', 'scripts/test-lpkg-apt.sh', 'scripts/stage-lpkg-apt.sh', 'scripts/test-staged-apt.sh', 'scripts/test-lmr-https.sh', '.github/workflows/lpkg.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +34,7 @@ jobs:
           systemd-analyze verify lpkg/systemd/*.service lpkg/systemd/lunara-module-ota.timer
           python3 lpkg/build-module.py lpkg/examples/runtime-demo /tmp/runtime-demo.lmod
           sudo lpkg module install /tmp/runtime-demo.lmod --trust-code
+          lpkg module doctor runtime-demo --json | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["module"]["id"] == "runtime-demo" and not p["recovery_mode"]'
           lpkg module settings-json | python3 -c 'import json,sys; assert json.load(sys.stdin)["extensions"][0]["id"] == "runtime-demo"'
           sudo lpkg module enable runtime-demo
           sudo lpkg module start runtime-demo
@@ -116,6 +117,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Verify locally staged release archive
+        run: |
+          make deb
+          bash scripts/test-staged-apt.sh dist/lunara-lpkg.deb
       - name: Verify signed archive and TLS trust
         run: bash scripts/test-lpkg-apt.sh
 

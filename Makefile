@@ -9,6 +9,8 @@ deb:
 
 check:
 	bash -n scripts/build-lpkg-deb.sh
+	bash -n scripts/stage-lpkg-apt.sh
+	bash -n scripts/test-staged-apt.sh
 	bash -n scripts/build-iso.sh
 	bash -n scripts/configure-rootfs.sh
 	bash -n rootfs/usr/lib/lunara/smoke-check

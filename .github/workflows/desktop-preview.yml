@@ -67,6 +67,17 @@ jobs:
       - name: Boot KDE X11 in QEMU and capture screen
         timeout-minutes: 14
         run: python3 -u tests/desktop-preview.py dist/lunara-amd64.iso dist/preview
+      - name: Record verified desktop image metadata
+        shell: bash
+        run: |
+          source_commit=$(git rev-parse HEAD)
+          {
+            echo "### Verified Desktop ISO"
+            echo "Source commit: \`$source_commit\`"
+            python3 scripts/desktop-iso-manifest.py create dist \
+              --repository "$GITHUB_REPOSITORY" --commit "$source_commit" \
+              --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload verified desktop Live ISO
         uses: actions/upload-artifact@v4
         with:
@@ -75,6 +86,7 @@ jobs:
             dist/lunara-amd64.iso
             dist/SHA256SUMS
             dist/packages.tsv
+            dist/desktop-iso-manifest.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

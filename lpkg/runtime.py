@@ -474,11 +474,71 @@ def require_root():
     check(os.geteuid() == 0, "root required; use sudo lpkg module")
 
 
+def doctor(store, key=None):
+    """Report local boot policy and (optionally) one installed module."""
+    recovery = safe_mode()
+    report = {
+        "schema": 1,
+        "recovery_mode": recovery,
+        "module_launch_blocked_by_recovery": recovery,
+        "ota_apply_blocked_by_recovery": recovery,
+        "settings_cards_hidden_by_recovery": recovery,
+    }
+    if key is not None:
+        obj = store.get(key)
+        packages = []
+        for package in obj["packages"]:
+            version = installed_version(package)
+            packages.append({
+                "name": package,
+                "installed_version": version,
+                "required": obj.get("package_versions", {}).get(package, {}),
+                "status": ("missing" if version is None else
+                           "ok" if compatible(obj, package, version) else "incompatible"),
+            })
+        report["module"] = {
+            "id": obj["id"],
+            "version": obj["version"],
+            "mode": obj["mode"],
+            "previous_version": (store.previous(key)["version"]
+                                 if store.previous_path(key).exists() else None),
+            "packages": packages,
+        }
+    return report
+
+
+def print_doctor(report):
+    if report["recovery_mode"]:
+        print("Boot policy: recovery (lunara.modules=off)")
+        print("Module launch and OTA apply are blocked; module Settings cards are hidden.")
+    else:
+        print("Boot policy: normal (no module recovery override).")
+    print("Read-only checks; module services and the OTA server were not contacted.")
+    if "module" not in report:
+        return
+    obj = report["module"]
+    print(f'Module: {obj["id"]} {obj["version"]} ({obj["mode"]})')
+    print("Retained previous version:", obj["previous_version"] or "none")
+    for package in obj["packages"]:
+        installed = package["installed_version"] or "not installed"
+        constraints = package["required"]
+        bounds = []
+        if "min" in constraints:
+            bounds.append(">= " + constraints["min"])
+        if "before" in constraints:
+            bounds.append("< " + constraints["before"])
+        requirement = ", requires " + " and ".join(bounds) if bounds else ""
+        print(f'  {package["name"]}: {installed} ({package["status"]}{requirement})')
+
+
 def main():
     parser = argparse.ArgumentParser(prog="lpkg module")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list")
     sub.add_parser("settings-json", help="read-only application integration API")
+    diagnostics = sub.add_parser("doctor", help="inspect current boot policy and local module metadata")
+    diagnostics.add_argument("id", nargs="?", help="optional installed module ID")
+    diagnostics.add_argument("--json", action="store_true", help="output a versioned JSON report")
     ota = sub.add_parser("ota", help="signed updates for an existing module")
     ota_sub = ota.add_subparsers(dest="ota_action", required=True)
     ota_sub.add_parser("check")
@@ -503,6 +563,13 @@ def main():
     runner.add_argument("mode", choices=["isolated", "hybrid", "native"])
     args = parser.parse_args()
     store = Store()
+    if args.action == "doctor":
+        report = doctor(store, args.id)
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            print_doctor(report)
+        return
     if args.action == "run-service":
         launch(store, args.id, args.mode)
         return
