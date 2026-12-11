@@ -74,7 +74,7 @@ jobs:
           {
             echo "### Verified Desktop ISO"
             echo "Source commit: \`$source_commit\`"
-            python3 scripts/desktop-iso-manifest.py create dist \
+            python3 scripts/desktop-iso-manifest.py create dist --include-notices \
               --repository "$GITHUB_REPOSITORY" --commit "$source_commit" \
               --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
           } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           source_commit=$(git rev-parse HEAD)
-          python3 scripts/desktop-iso-manifest.py stage dist dist/release-stage \
+          python3 scripts/desktop-iso-manifest.py stage dist dist/release-stage --require-notices \
             --repository "$GITHUB_REPOSITORY" --commit "$source_commit" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
           cd dist/release-stage

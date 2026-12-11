@@ -1,0 +1,15 @@
+[Unit]
+Description=Lunara disposable installer preflight
+ConditionKernelCommandLine=lunara.installer=preflight
+After=systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=90
+ExecStartPre=/usr/bin/udevadm settle --timeout=30
+ExecStart=/usr/lib/lunara/installer-preflight-run
+StandardOutput=journal+console
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target

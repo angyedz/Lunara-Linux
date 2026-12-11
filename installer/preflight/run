@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+
+report_exit() {
+    local status=$?
+    if (( status != 0 )); then
+        printf 'LUNARA_INSTALLER_PREFLIGHT_FAILED status=%s\n' "$status"
+    fi
+    systemctl --no-block poweroff
+}
+trap report_exit EXIT
+report=$(/usr/bin/python3 /usr/lib/lunara/installer-preflight.py --disposable-vm)
+printf 'LUNARA_INSTALLER_PREFLIGHT_OK %s\n' "$report"

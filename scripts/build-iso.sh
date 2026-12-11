@@ -15,9 +15,17 @@ root="$work/rootfs"
 iso="$work/iso"
 suite=resolute
 profile="${1:-base}"
+destination=dist
+image=lunara-amd64.iso
 case "$profile" in
     base) packages=$(paste -sd, config/packages.list); grub_config=config/grub.cfg ;;
     desktop) packages=$(cat config/packages.list config/desktop-packages.list | paste -sd,); grub_config=config/grub-desktop.cfg ;;
+    installer-preflight)
+        packages=$(paste -sd, config/packages.list)
+        grub_config=installer/preflight/grub.cfg
+        destination=dist/installer-preflight
+        image=lunara-installer-preflight-amd64.iso
+        ;;
     *) echo "Unknown build profile: $profile" >&2; exit 2 ;;
 esac
 export LUNARA_PROFILE="$profile"
@@ -51,14 +59,25 @@ install -Dm644 "$grub_config" "$iso/boot/grub/grub.cfg"
 mkdir -p "$iso/.disk"
 printf 'Lunara Linux development image\n' > "$iso/.disk/info"
 
-chroot "$root" dpkg-query -W -f='${binary:Package}\t${Version}\n' | sort > "$work/packages.tsv"
+chroot "$root" dpkg-query -W -f='${db:Status-Status}\t${binary:Package}\t${Version}\n' |
+    awk -F '\t' '$1 == "installed" { print $2 "\t" $3 }' |
+    LC_ALL=C sort > "$work/packages.tsv"
+test -s "$work/packages.tsv"
 if grep -Eq '^(snapd|gnome-shell|ubuntu-desktop)(:amd64)?[[:space:]]' "$work/packages.tsv"; then
     echo "Unexpected desktop or snap package in base." >&2
     exit 1
 fi
+if [[ "$profile" == desktop ]]; then
+    python3 "$repo/scripts/build-package-notices.py" "$root" "$work/package-notices.tar.gz" \
+        --package-list "$work/packages.tsv"
+fi
 mksquashfs "$root" "$iso/casper/filesystem.squashfs" -noappend -comp zstd -processors 2 -e boot
-grub-mkrescue -o "$work/lunara-amd64.iso" "$iso"
-install -m644 "$work/lunara-amd64.iso" dist/lunara-amd64.iso
-install -m644 "$work/packages.tsv" dist/packages.tsv
-(cd dist && sha256sum lunara-amd64.iso > SHA256SUMS)
+grub-mkrescue -o "$work/$image" "$iso"
+mkdir -p "$destination"
+install -m644 "$work/$image" "$destination/$image"
+install -m644 "$work/packages.tsv" "$destination/packages.tsv"
+if [[ "$profile" == desktop ]]; then
+    install -m644 "$work/package-notices.tar.gz" "$destination/package-notices.tar.gz"
+fi
+(cd "$destination" && sha256sum "$image" > SHA256SUMS)
 rm -rf --one-file-system "$work"

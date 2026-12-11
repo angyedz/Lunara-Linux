@@ -132,3 +132,32 @@ class DesktopIsoManifestTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must be a regular file", result.stderr)
         self.assertFalse(destination.exists())
+
+    def test_notice_archive_is_bound_to_schema_two_bundle(self):
+        filename = "package-notices.tar.gz"
+        archive = self.directory / filename
+        archive.write_bytes(b"notice archive fixture")
+        result = self.command("create", [*SOURCE, "--include-notices"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest = json.loads((self.directory / "desktop-iso-manifest.json").read_text())
+        self.assertEqual(manifest["schema_version"], 2)
+        self.assertEqual(manifest["files"][filename]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
+        target = self.directory / "staged"
+        result = self.command("stage", [str(target), *SOURCE, "--require-notices"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((target / filename).read_bytes(), archive.read_bytes())
+        archive.write_bytes(b"altered notices")
+        result = self.command("verify")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match the manifest", result.stderr)
+
+    def test_required_notices_reject_missing_archive_and_legacy_manifest(self):
+        result = self.command("create", [*SOURCE, "--include-notices"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("package-notices.tar.gz", result.stderr)
+        self.create()
+        target = self.directory / "staged"
+        result = self.command("stage", [str(target), *SOURCE, "--require-notices"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires a package notices inventory", result.stderr)
+        self.assertFalse(target.exists())

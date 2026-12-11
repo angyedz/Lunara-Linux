@@ -32,3 +32,46 @@ Future installer milestones are a guest-only, explicit destructive opt-in;
 partitioning and mounting a new file-backed fixture; configuration and GRUB
 installation; and reboot from that disk with the live media removed. An
 installer should not be deemed functional before that reboot is verified.
+
+## Repeatable CI fixture
+
+Use the separate **Installer preflight VM** workflow or build and test locally
+with the same dependencies as the normal ISO build, plus QEMU image utilities:
+
+```sh
+sudo bash scripts/build-iso.sh installer-preflight
+python3 tests/installer-preflight-vm.py \
+  dist/installer-preflight/lunara-installer-preflight-amd64.iso \
+  out/installer-preflight
+```
+
+This profile enables only the test service and a GRUB entry with the preflight
+option. It writes under `dist/installer-preflight/`, not the normal image
+paths. QEMU receives read-only media and firmware, temporary UEFI variables,
+and one new sparse file as its disk. The guest has no network or host shares.
+The harness requires the guest's JSON success marker and a normal VM exit, then
+compares disk contents to an untouched blank reference. Only logs and the JSON
+report are uploaded by CI, never this test ISO.
+
+## Installer framework decision
+
+Use **Calamares with a Lunara-owned configuration** for the first installer
+prototype, rather than maintaining a custom partitioning and bootstrap engine.
+The [Ubuntu 26.04 archive](https://packages.ubuntu.com/resolute/calamares-settings-kubuntu)
+provides the Kubuntu Calamares settings for the same base. Read them as a
+reference for Qt/KDE and Ubuntu integration, not as the settings to ship:
+they depend on shared Ubuntu Calamares settings and carry Kubuntu branding.
+[Upstream Calamares settings](https://github.com/calamares/calamares/blob/calamares/settings.conf)
+already describe the partition, mount, unpack, user, fstab and bootloader
+stages. Its [unpackfs module](https://github.com/calamares/calamares/blob/calamares/src/modules/unpackfs/main.py)
+supports squashfs, which fits Lunara's image layout.
+
+Do not just unpack the current squashfs and call it installed. The build
+excludes `/boot` from that squashfs and puts the live kernel and initramfs
+on the ISO separately. A Lunara-specific prototype must provision the matching
+installed kernel, regenerate the installed initramfs, set up UEFI boot and
+fstab, create a regular user, and remove Casper/autologin and all CI-only units
+from the installed target. Start with one disposable UEFI disk, GPT plus
+ext4 and an EFI system partition. Keep physical disks, dual boot, encryption
+and Secure Boot outside the first VM milestone. Don't mark this installed
+until QEMU successfully reboots from the resulting disk without the ISO.

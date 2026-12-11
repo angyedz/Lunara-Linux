@@ -15,6 +15,11 @@ printf '127.0.0.1 localhost\n127.0.1.1 lunara\n' > "$root/etc/hosts"
 
 if [[ ${LUNARA_PROFILE:-base} == desktop ]]; then
     bash "$repo/desktop/preview/configure.sh" "$root"
+elif [[ ${LUNARA_PROFILE:-base} == installer-preflight ]]; then
+    install -Dm644 "$repo/scripts/lunara-installer-preflight.py" "$root/usr/lib/lunara/installer-preflight.py"
+    install -Dm755 "$repo/installer/preflight/run" "$root/usr/lib/lunara/installer-preflight-run"
+    install -Dm644 "$repo/installer/preflight/preflight.service"         "$root/etc/systemd/system/lunara-installer-preflight.service"
+    systemctl --root="$root" enable lunara-installer-preflight.service
 fi
 
 # Use the target dpkg so the ISO records ownership and future APT upgrades

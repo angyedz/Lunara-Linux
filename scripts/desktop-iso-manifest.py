@@ -13,6 +13,7 @@ import tempfile
 ISO = "lunara-amd64.iso"
 PACKAGES = "packages.tsv"
 MANIFEST = "desktop-iso-manifest.json"
+NOTICES = "package-notices.tar.gz"
 ARTIFACT_FILES = (MANIFEST, "SHA256SUMS", PACKAGES, ISO)
 
 
@@ -28,7 +29,7 @@ def identify(path):
     return {"size_bytes": size, "sha256": digest.hexdigest()}
 
 
-def build_manifest(directory, source, run_id, attempt):
+def build_manifest(directory, source, run_id, attempt, *, include_notices=False):
     if not isinstance(source, dict) or set(source) != {"repository", "commit"}:
         raise ValueError("invalid source fields")
     if not isinstance(source["repository"], str) or not re.fullmatch(
@@ -46,18 +47,26 @@ def build_manifest(directory, source, run_id, attempt):
     expected_line = f"{iso['sha256']}  {ISO}\n"
     if (directory / "SHA256SUMS").read_text(encoding="ascii") != expected_line:
         raise ValueError("SHA256SUMS does not match the ISO")
+    files = {ISO: iso, PACKAGES: identify(directory / PACKAGES)}
+    if include_notices:
+        notice = directory / NOTICES
+        if notice.is_symlink() or not notice.is_file():
+            raise ValueError(f"{NOTICES} must be a regular file")
+        files[NOTICES] = identify(notice)
     return {
-        "schema_version": 1,
+        "schema_version": 2 if include_notices else 1,
         "profile": "desktop",
         "architecture": "amd64",
         "source": source,
         "github_actions": {"run_id": run_id, "run_attempt": attempt},
-        "files": {ISO: iso, PACKAGES: identify(directory / PACKAGES)},
+        "files": files,
     }
 
 
 def read_manifest(directory, expected_build=None):
     manifest = json.loads((directory / MANIFEST).read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("invalid desktop manifest")
     if expected_build is not None:
         source, run_id, attempt = expected_build
         if (
@@ -70,34 +79,50 @@ def read_manifest(directory, expected_build=None):
 
 def verify_manifest(directory, expected_build=None):
     manifest = read_manifest(directory, expected_build)
+    schema = manifest.get("schema_version")
+    if type(schema) is not int or schema not in (1, 2):
+        raise ValueError("unsupported desktop manifest schema")
     expected = build_manifest(
         directory,
         manifest["source"],
         manifest["github_actions"]["run_id"],
         manifest["github_actions"]["run_attempt"],
+        include_notices=(schema == 2),
     )
     if manifest != expected:
         raise ValueError("artifact metadata or content does not match the manifest")
     return manifest
 
 
-def stage_preview(directory, destination, expected_build):
+def stage_preview(directory, destination, expected_build, *, require_notices=False):
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"stage destination already exists: {destination}")
-    for name in ARTIFACT_FILES:
+    manifest_path = directory / MANIFEST
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise ValueError(f"{MANIFEST} must be a regular file in the extracted artifact")
+    original = read_manifest(directory, expected_build)
+    include_notices = original.get("schema_version") == 2
+    if require_notices and not include_notices:
+        raise ValueError("this bundle requires a package notices inventory")
+    artifact_files = ARTIFACT_FILES + ((NOTICES,) if include_notices else ())
+    for name in artifact_files:
         path = directory / name
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"{name} must be a regular file in the extracted artifact")
-    read_manifest(directory, expected_build)
 
     with tempfile.TemporaryDirectory(prefix=".lunara-stage-", dir=destination.parent) as temp:
         bundle = Path(temp) / "bundle"
         bundle.mkdir()
-        for name in ARTIFACT_FILES:
+        for name in artifact_files:
             shutil.copyfile(directory / name, bundle / name)
         manifest = verify_manifest(bundle, expected_build)
         shutil.copyfile(Path(__file__), bundle / "desktop-iso-manifest.py")
         source, run_id, attempt = expected_build
+        notices_description = (
+            "Package notices and source identifiers: package-notices.tar.gz.\n"
+            "The inventory includes gaps; this is not release clearance.\n\n"
+            if include_notices else ""
+        )
         (bundle / "README.txt").write_text(
             "Lunara Desktop live preview (amd64)\n"
             f"Source: {source['repository']} @ {source['commit']}\n"
@@ -112,7 +137,8 @@ def stage_preview(directory, destination, expected_build):
             "Secure Boot is not supported. Physical hardware and its drivers have not\n"
             "been qualified by this check. Use a disposable VM for the first boot.\n"
             "\n"
-            "Checksums and the unsigned manifest verify file consistency, not publisher\n"
+            + notices_description
+            + "Checksums and the unsigned manifest verify file consistency, not publisher\n"
             "authenticity. Check this build against the trusted Actions run above.\n",
             encoding="utf-8",
         )
@@ -135,12 +161,14 @@ def main():
     create = commands.add_parser("create")
     create.add_argument("directory", type=Path)
     add_build_arguments(create)
+    create.add_argument("--include-notices", action="store_true")
     verify = commands.add_parser("verify")
     verify.add_argument("directory", type=Path)
     stage = commands.add_parser("stage")
     stage.add_argument("directory", type=Path)
     stage.add_argument("destination", type=Path)
     add_build_arguments(stage)
+    stage.add_argument("--require-notices", action="store_true")
     args = parser.parse_args()
     try:
         if args.command == "verify":
@@ -149,11 +177,11 @@ def main():
             source = {"repository": args.repository, "commit": args.commit}
             build = (source, args.run_id, args.run_attempt)
             if args.command == "create":
-                manifest = build_manifest(args.directory, *build)
+                manifest = build_manifest(args.directory, *build, include_notices=args.include_notices)
                 path = args.directory / MANIFEST
                 path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             else:
-                manifest = stage_preview(args.directory, args.destination, build)
+                manifest = stage_preview(args.directory, args.destination, build, require_notices=args.require_notices)
                 print(f"Staged Desktop preview: {args.destination}")
     except (OSError, ValueError, TypeError, KeyError) as error:
         parser.exit(1, f"Desktop ISO manifest: {error}\n")

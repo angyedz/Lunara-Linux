@@ -1,0 +1,51 @@
+"""Validate the serial acceptance criteria and QEMU disk arguments without QEMU."""
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+PATH = Path(__file__).resolve().with_name("installer-preflight-vm.py")
+spec = importlib.util.spec_from_file_location("preflight_vm", PATH)
+vm = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vm)
+
+
+def report(**changes):
+    return {"schema": 1, "result": "preflight-ok", "target": "/dev/vda",
+            "size_bytes": vm.DISK_BYTES, "firmware": "uefi", "writes_performed": False} | changes
+
+
+class InstallerVMHarnessTests(unittest.TestCase):
+    def test_requires_exact_guest_report_and_no_failure_marker(self):
+        positive = "[systemd] " + vm.MARKER + json.dumps(report())
+        self.assertEqual(vm.parse_report("Booting\n" + positive), report())
+        for serial in ("not ready", positive + "\n" + positive, positive + "\n" + vm.FAILED,
+                       vm.MARKER + json.dumps(report(writes_performed=0)),
+                       vm.MARKER + json.dumps(report(target="/dev/sda"))):
+            with self.subTest(serial=serial), self.assertRaises(RuntimeError):
+                vm.parse_report(serial)
+
+    def test_only_readonly_media_and_fixture_disk_are_passed(self):
+        iso, image, variables = (Path("/test") / f for f in ("fixture.iso", "blank.raw", "vars.fd"))
+        args = vm.commands(iso, image, variables, "tcg")
+        nodes = [json.loads(args[i + 1]) for i, flag in enumerate(args) if flag == "-blockdev"]
+        self.assertEqual([(node["node-name"], node["file"]["filename"], node["read-only"])
+                          for node in nodes],
+                         [("livemedia", str(iso), True), ("installfixture", str(image), False)])
+        self.assertTrue(all(node["driver"] == "raw" for node in nodes))
+        self.assertEqual(args[args.index("-nic") + 1], "none")
+        self.assertNotIn("-virtfs", args)
+        self.assertEqual(args.count("-drive"), 2)  # firmware + temporary vars only
+
+    def test_sparse_disk_creation_is_exclusive(self):
+        with tempfile.TemporaryDirectory() as work:
+            disk = Path(work) / "blank.raw"
+            vm.create_sparse_disk(disk)
+            self.assertEqual(disk.stat().st_size, vm.DISK_BYTES)
+            with self.assertRaises(FileExistsError):
+                vm.create_sparse_disk(disk)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -16,7 +16,7 @@ the ISO's exact size in bytes, the package list's size and SHA-256, the
 source repository and commit, and the GitHub Actions run ID and attempt.
 Compare those source and run fields with the GitHub page you downloaded
 from. From a checkout of the recorded source commit, run this check against
-the extracted directory to verify both files:
+the extracted directory to verify the recorded files:
 
 ```sh
 python3 scripts/desktop-iso-manifest.py verify /path/to/extracted-artifact
@@ -40,8 +40,8 @@ python3 scripts/desktop-iso-manifest.py stage ./extracted-artifact ./preview-bun
 ```
 
 The destination must not exist; its parent directory must exist and have room
-for a second copy of the ISO. Staging copies only the four files needed for
-verification, validates the copy against the expected run and manifest, and
+for a second copy of the ISO. Staging copies only the known input files,
+validates the copy against the expected run and manifest, and
 adds a short README and standalone verifier. If any check fails, no new
 bundle directory is left behind. Staging is offline and does not create a
 release, sign files, or establish that a run was trusted; the operator must
@@ -55,3 +55,14 @@ python3 desktop-iso-manifest.py verify .
 
 The QEMU preview does not qualify real hardware. Test in a disposable VM
 before trying a live boot on a physical machine.
+
+## Package notice inventory
+
+For a schema-2 manifest, `package-notices.tar.gz` comes from the same
+built root filesystem as the ISO. The manifest includes its byte count
+and SHA-256. It records source package identifiers and available notices,
+including gaps, not source tarballs or a redistribution approval. Project
+code and artwork are inventoried separately rather than inheriting
+licenses from distribution packages. See [inventory format and limitations](package-notices.md). On CI, `stage --require-notices`
+refuses a legacy bundle without a verified inventory. The standalone
+verifier can still check older schema-1 bundles.
