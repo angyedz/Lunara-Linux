@@ -1,0 +1,15 @@
+[Unit]
+Description=Lunara disposable offline installer admission only
+ConditionKernelCommandLine=lunara.installer=calamares-test
+After=local-fs.target systemd-udev-trigger.service
+RequiresMountsFor=/cdrom
+
+[Service]
+Type=oneshot
+TimeoutStartSec=180
+ExecStart=/usr/lib/lunara/installer-admission-run
+StandardOutput=journal+console
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target

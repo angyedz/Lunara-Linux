@@ -1,0 +1,4 @@
+#!/bin/bash
+set -euo pipefail
+trap 'systemctl --no-block poweroff' EXIT
+/usr/bin/python3 /usr/lib/lunara/lunara-installer-write-gate.py --disposable-install-test --check-only

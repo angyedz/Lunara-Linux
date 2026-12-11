@@ -1,0 +1,50 @@
+name: Installer admission in UEFI QEMU
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['features/lmr-platform']
+    paths:
+      - '.github/workflows/installer-admission.yml'
+      - 'installer/admission/**'
+      - 'scripts/stage-installer-payload.py'
+      - 'scripts/lunara-installer-write-gate.py'
+      - 'tests/installer-preflight-vm.py'
+      - 'tests/test_installer_preflight_vm.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunara-installer-admission
+  cancel-in-progress: true
+
+jobs:
+  admission-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install build and VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin mtools qemu-system-x86 qemu-utils ovmf python3
+      - name: Build development-only ISO and full offline payload
+        run: sudo env SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" bash scripts/build-iso.sh installer-admission
+      - name: Verify the exact payload inside UEFI and check the disk was not written
+        run: |
+          (cd dist/installer-admission && sha256sum -c SHA256SUMS)
+          python3 tests/installer-preflight-vm.py dist/installer-admission/lunara-installer-admission-amd64.iso out/installer-admission \
+            --admission-manifest dist/installer-admission/payload-manifest.json
+      - name: Upload diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-admission-diagnostics
+          path: |
+            out/installer-admission/
+            dist/installer-admission/payload-manifest.json
+          if-no-files-found: warn
+          retention-days: 7

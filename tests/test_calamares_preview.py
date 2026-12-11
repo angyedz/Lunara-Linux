@@ -1,13 +1,17 @@
 """Contract tests for the diskless Calamares application fixture."""
 import importlib.util
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import shutil
+import signal
 import stat
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 FIXTURE = Path(__file__).resolve().parents[1] / "installer/calamares-preview"
 spec = importlib.util.spec_from_file_location("calamares_probe", FIXTURE / "probe.py")
@@ -50,6 +54,56 @@ class CalamaresPreviewTests(unittest.TestCase):
                 patch.object(probe.Path, "stat", return_value=SimpleNamespace(st_mode=stat.S_IFBLK)):
             with self.assertRaisesRegex(RuntimeError, "refuses all block devices"):
                 probe.inspect_isolation(Path("/dev"))
+
+
+class CalamaresStartupTests(unittest.TestCase):
+    def test_child_exit_is_reported_without_waiting(self):
+        child = Mock()
+        child.poll.return_value = 19
+        read = Mock()
+        with self.assertRaisesRegex(RuntimeError, r"Xvfb exited before readiness .*19"):
+            probe.wait_ready("Xvfb", child, read, 12)
+        read.assert_not_called()
+
+    def test_readiness_failure_is_bounded_and_reports_its_stage(self):
+        child = Mock()
+        child.poll.return_value = None
+        with patch.object(probe.time, "monotonic", side_effect=[100, 101, 112]), \
+                patch.object(probe.time, "sleep") as pause:
+            with self.assertRaisesRegex(RuntimeError, "D-Bus did not become ready in 12s"):
+                probe.wait_ready("D-Bus", child, lambda: False, 12)
+        pause.assert_called_once_with(0.25)
+
+    def test_ready_stage_is_delivered_after_probe(self):
+        child = Mock()
+        child.poll.return_value = None
+        output = StringIO()
+        with redirect_stdout(output):
+            probe.wait_ready("Xvfb", child, lambda: True, 12)
+        self.assertIn("[calamares-ui] Xvfb ready", output.getvalue())
+
+    def test_child_cleanup_escalates_to_kill_with_limits(self):
+        child = Mock(pid=1234)
+        child.poll.return_value = None
+        child.wait.side_effect = [subprocess.TimeoutExpired("Xvfb", 3), 0]
+        with patch.object(probe.os, "killpg") as stop:
+            probe.stop_child(child)
+        self.assertEqual(stop.call_args_list, [call(1234, signal.SIGTERM), call(1234, signal.SIGKILL)])
+        self.assertEqual(child.wait.call_args_list, [call(timeout=3), call(timeout=3)])
+
+    def test_window_probe_requires_upstream_readiness_log_and_viewable_window(self):
+        tree = '   0xa92 "Lunara (UI preview only) Installer": ()'
+        with tempfile.TemporaryDirectory() as work:
+            log = Path(work) / "app.log"
+            log.write_text("starting")
+            with patch.object(probe, "try_read", return_value=tree) as read:
+                self.assertFalse(probe.verify_window({}, log))
+                read.assert_called_once()
+            log.write_text(probe.READY_LOG)
+            with patch.object(probe, "try_read", side_effect=[tree, "Map State: IsUnMapped"]):
+                self.assertFalse(probe.verify_window({}, log))
+            with patch.object(probe, "try_read", side_effect=[tree, "Map State: IsViewable"]):
+                self.assertTrue(probe.verify_window({}, log))
 
 
 if __name__ == "__main__":

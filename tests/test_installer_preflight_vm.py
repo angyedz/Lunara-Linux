@@ -56,6 +56,20 @@ class InstallerVMHarnessTests(unittest.TestCase):
         self.assertEqual(len(nodes), 3)
         self.assertNotIn("-virtfs", args)
 
+    def test_admission_requires_the_exact_archive_and_rejects_write_markers(self):
+        manifest = {"sha256": "a" * 64, "kernel_version": "1-fixture"}
+        admission = {"schema": 1, "result": "admission-ok", "target": "/dev/vda",
+                     "size_bytes": vm.DISK_BYTES, "writes_performed": False,
+                     "payload_sha256": "a" * 64, "kernel_version": "1-fixture"}
+        serial = vm.ADMISSION_OK + json.dumps(admission)
+        self.assertEqual(vm.parse_admission(serial, manifest), admission)
+        for bad in (serial.replace("a"*64, "b"*64), serial + "\nLUNARA_INSTALL_TEST_WRITTEN",
+                    serial + "\n" + vm.ADMISSION_REFUSED, serial + "\n" + serial):
+            with self.subTest(bad=bad), self.assertRaises(RuntimeError):
+                vm.parse_admission(bad, manifest)
+        self.assertIn("type=1,product=Lunara CI Install Test",
+                      vm.commands(Path("iso"), Path("new"), Path("vars"), "tcg", admission=True))
+
     def test_sparse_disk_creation_is_exclusive(self):
         with tempfile.TemporaryDirectory() as work:
             disk = Path(work) / "blank.raw"

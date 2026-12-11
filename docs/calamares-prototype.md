@@ -27,6 +27,12 @@ the Lunara config and mapped its branded window on the isolated X server. It
 does not mean an installation took place. Only diagnostics are published by
 the workflow.
 
+The runner announces each startup stage. It separately bounds and verifies
+the Xvfb display, local D-Bus session and Calamares window, then stops the
+child process groups and publishes their log tails. The host also enforces a
+110-second container runtime limit and removes only its own named fixture
+container on failure.
+
 ## Next guest-only install milestone
 
 Keep the existing read-only UEFI preflight separate. Add a dedicated write-test

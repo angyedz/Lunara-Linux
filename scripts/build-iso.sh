@@ -26,6 +26,13 @@ case "$profile" in
         destination=dist/installer-preflight
         image=lunara-installer-preflight-amd64.iso
         ;;
+    installer-admission)
+        packages=$(paste -sd, config/packages.list)
+        grub_config=installer/admission/grub.cfg
+        destination=dist/installer-admission
+        image=lunara-installer-admission-amd64.iso
+        : "${SOURCE_DATE_EPOCH:?Set the build timestamp for the installer payload}"
+        ;;
     *) echo "Unknown build profile: $profile" >&2; exit 2 ;;
 esac
 export LUNARA_PROFILE="$profile"
@@ -71,6 +78,15 @@ if [[ "$profile" == desktop ]]; then
     python3 "$repo/scripts/build-package-notices.py" "$root" "$work/package-notices.tar.gz" \
         --package-list "$work/packages.tsv"
 fi
+if [[ "$profile" == installer-admission ]]; then
+    # Stage the installed tree before attaching any fixture-only admission files.
+    python3 "$repo/scripts/stage-installer-payload.py" "$root" "$iso/lunara-installer"
+    install -Dm644 "$repo/scripts/lunara-installer-preflight.py" "$root/usr/lib/lunara/lunara-installer-preflight.py"
+    install -Dm644 "$repo/scripts/lunara-installer-write-gate.py" "$root/usr/lib/lunara/lunara-installer-write-gate.py"
+    install -Dm755 "$repo/installer/admission/run" "$root/usr/lib/lunara/installer-admission-run"
+    install -Dm644 "$repo/installer/admission/admission.service" "$root/etc/systemd/system/lunara-installer-admission.service"
+    systemctl --root="$root" enable lunara-installer-admission.service
+fi
 mksquashfs "$root" "$iso/casper/filesystem.squashfs" -noappend -comp zstd -processors 2 -e boot
 grub-mkrescue -o "$work/$image" "$iso"
 mkdir -p "$destination"
@@ -78,6 +94,9 @@ install -m644 "$work/$image" "$destination/$image"
 install -m644 "$work/packages.tsv" "$destination/packages.tsv"
 if [[ "$profile" == desktop ]]; then
     install -m644 "$work/package-notices.tar.gz" "$destination/package-notices.tar.gz"
+fi
+if [[ "$profile" == installer-admission ]]; then
+    install -m644 "$iso/lunara-installer/manifest.json" "$destination/payload-manifest.json"
 fi
 (cd "$destination" && sha256sum "$image" > SHA256SUMS)
 rm -rf --one-file-system "$work"

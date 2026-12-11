@@ -49,3 +49,15 @@ root and ESP, UUID-based fstab, matching regenerated initramfs, a regular user,
 and usable EFI GRUB. Only after target checks pass may the guest emit the
 write marker; only a separate VM boot from the disk with the ISO removed may
 emit the installed-system marker.
+
+## Admission-only boot of the full payload
+
+The development-only installer-admission profile packs the staged system
+from the actual build root before adding any fixture-only admission
+service. The dedicated workflow boots its ISO with OVMF, checks the guest
+report against the host copy of the exact payload manifest, and compares
+the sole new file-backed disk to an untouched reference after shutdown.
+It archives only the report and diagnostics, never the test ISO. The
+ordinary base and desktop profiles do not include this path. This test
+does not invoke Calamares, create partitions, write the disk, or verify
+that an installed system can reboot.
