@@ -12,11 +12,13 @@ import tempfile
 DISK_BYTES = 16 * 1024**3
 MARKER = "LUNARA_INSTALLER_PREFLIGHT_OK "
 FAILED = "LUNARA_INSTALLER_PREFLIGHT_FAILED"
+SPARE_SENTINEL = b"Lunara: leave this unrelated fixture disk untouched"
+INVENTORY_REFUSAL = "expected exactly one whole disk in the disposable VM; lsblk inventory: "
 CODE = Path("/usr/share/OVMF/OVMF_CODE_4M.fd")
 VARS = Path("/usr/share/OVMF/OVMF_VARS_4M.fd")
 
 
-def commands(iso, disk, variables, accel):
+def commands(iso, disk, variables, accel, *, spare=None):
     # JSON blockdev pins both drive formats and treats paths as data. The ISO and
     # built-in firmware are read-only; only these newly created fixtures can change.
     def raw_node(name, path, read_only=False):
@@ -24,7 +26,7 @@ def commands(iso, disk, variables, accel):
                            "file": {"driver": "file", "filename": str(path),
                                     "read-only": read_only}})
 
-    return [
+    args = [
         "qemu-system-x86_64", "-m", "2048", "-smp", "2", "-accel", accel,
         "-display", "none", "-serial", "stdio", "-monitor", "none",
         "-no-reboot", "-nodefaults", "-nic", "none",
@@ -36,6 +38,10 @@ def commands(iso, disk, variables, accel):
         "-blockdev", raw_node("installfixture", disk),
         "-device", "virtio-blk-pci,drive=installfixture,serial=lunara-install-ci",
     ]
+    if spare is not None:
+        args += ["-blockdev", raw_node("sparefixture", spare),
+                 "-device", "virtio-blk-pci,drive=sparefixture,serial=lunara-unrelated-ci"]
+    return args
 
 
 def parse_report(serial):
@@ -53,12 +59,33 @@ def parse_report(serial):
     return reports[0]
 
 
-def create_sparse_disk(path):
+def parse_second_disk_refusal(serial):
+    markers = [line.split(FAILED, 1)[1].split()[:1]
+               for line in serial.splitlines() if FAILED in line]
+    if MARKER in serial or markers != [["status=2"]]:
+        raise RuntimeError("guest did not refuse the two-disk fixture")
+    inventories = [line.split(INVENTORY_REFUSAL, 1)[1].lstrip()
+                   for line in serial.splitlines() if INVENTORY_REFUSAL in line]
+    if len(inventories) != 1:
+        raise RuntimeError("missing or repeated disk inventory refusal")
+    inventory, _ = json.JSONDecoder().raw_decode(inventories[0])
+    disks = sorted(item.get("path", "") for item in inventory
+                   if isinstance(item, dict) and item.get("type") == "disk")
+    if disks != ["/dev/vda", "/dev/vdb"]:
+        raise RuntimeError("guest did not see both expected fixture disks")
+    return {"schema": 1, "result": "refused-ambiguous-inventory", "disks": disks,
+            "writes_performed": False}
+
+
+def create_sparse_disk(path, sentinel=b""):
     with path.open("xb") as file:
         file.truncate(DISK_BYTES)
+        if sentinel:
+            file.seek(4 * 1024**2)
+            file.write(sentinel)
 
 
-def run(iso, output):
+def run(iso, output, *, second_disk=False):
     if not stat.S_ISREG(iso.lstat().st_mode):
         raise ValueError("the fixture ISO must be an ordinary file")
     output.mkdir(parents=True, exist_ok=True)
@@ -69,30 +96,44 @@ def run(iso, output):
         disk, reference, variables = root / "blank.raw", root / "reference.raw", root / "vars.fd"
         create_sparse_disk(disk)
         create_sparse_disk(reference)
+        comparisons = [(disk, reference)]
+        spare = None
+        if second_disk:
+            spare, spare_reference = root / "spare.raw", root / "spare-reference.raw"
+            create_sparse_disk(spare, SPARE_SENTINEL)
+            create_sparse_disk(spare_reference, SPARE_SENTINEL)
+            comparisons.append((spare, spare_reference))
         shutil.copyfile(VARS, variables)
         print(f"Booting Lunara installer preflight with {accel}", flush=True)
         try:
             with logfile.open("wb") as stream:
-                subprocess.run(commands(iso, disk, variables, accel), stdout=stream,
+                subprocess.run(commands(iso, disk, variables, accel, spare=spare), stdout=stream,
                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                timeout=540, check=True)
-            result = parse_report(logfile.read_text(errors="replace"))
-            subprocess.run(["qemu-img", "compare", "-f", "raw", "-F", "raw",
-                            str(disk), str(reference)], timeout=90, check=True)
+            serial = logfile.read_text(errors="replace")
+            result = parse_second_disk_refusal(serial) if second_disk else parse_report(serial)
+            for candidate, original in comparisons:
+                subprocess.run(["qemu-img", "compare", "-f", "raw", "-F", "raw",
+                                str(candidate), str(original)], timeout=90, check=True)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
             if logfile.exists():
                 print(logfile.read_text(errors="replace")[-14000:], file=sys.stderr)
             raise
         (output / "installer-preflight.json").write_text(json.dumps(result, indent=2) + "\n")
-        print("Guest preflight passed; test disk contents match the untouched reference.")
+        if second_disk:
+            print("Guest refused both disks; each matches its untouched reference.")
+        else:
+            print("Guest preflight passed; test disk contents match the untouched reference.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("iso", type=Path, help="installer-preflight build profile ISO")
     parser.add_argument("output", type=Path, help="log and JSON report directory")
+    parser.add_argument("--second-disk", action="store_true",
+                        help="add a second disposable disk and verify refusal")
     args = parser.parse_args()
-    run(args.iso.absolute(), args.output)
+    run(args.iso.absolute(), args.output, second_disk=args.second_disk)
 
 
 if __name__ == "__main__":

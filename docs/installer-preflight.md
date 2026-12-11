@@ -75,3 +75,9 @@ from the installed target. Start with one disposable UEFI disk, GPT plus
 ext4 and an EFI system partition. Keep physical disks, dual boot, encryption
 and Secure Boot outside the first VM milestone. Don't mark this installed
 until QEMU successfully reboots from the resulting disk without the ISO.
+
+The same development workflow also boots with a second fresh fixture disk.
+It requires the guest to see both named VirtIO disks and refuse the target
+selection. The harness compares both disk files to their own untouched
+reference, including the sentinel on the additional disk. This proves
+refusal in this VM case; it is not partition or dual-boot qualification.

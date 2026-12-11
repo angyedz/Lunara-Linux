@@ -38,6 +38,9 @@ jobs:
         run: |
           (cd dist/installer-preflight && sha256sum -c SHA256SUMS)
           python3 tests/installer-preflight-vm.py dist/installer-preflight/lunara-installer-preflight-amd64.iso out/installer-preflight
+      - name: Refuse two fixture disks and verify both are unchanged
+        run: |
+          python3 tests/installer-preflight-vm.py dist/installer-preflight/lunara-installer-preflight-amd64.iso out/installer-preflight/second-disk --second-disk
       - name: Preserve preflight diagnostics, never the fixture ISO
         if: always()
         uses: actions/upload-artifact@v4

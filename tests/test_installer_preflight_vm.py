@@ -38,6 +38,24 @@ class InstallerVMHarnessTests(unittest.TestCase):
         self.assertNotIn("-virtfs", args)
         self.assertEqual(args.count("-drive"), 2)  # firmware + temporary vars only
 
+    def test_two_disk_fixture_requires_refusal_and_attaches_only_a_local_spare(self):
+        disks = [{"path": "/dev/vda", "type": "disk"}, {"path": "/dev/vdb", "type": "disk"}]
+        log = vm.INVENTORY_REFUSAL + json.dumps(disks) + "\n" + vm.FAILED + " status=2"
+        result = vm.parse_second_disk_refusal(log)
+        self.assertEqual(result["disks"], ["/dev/vda", "/dev/vdb"])
+        self.assertFalse(result["writes_performed"])
+        for bad in (log.replace("/dev/vdb", "/dev/sdc"), log.replace("status=2", "status=20"),
+                    log + "\n" + vm.MARKER + json.dumps(report())):
+            with self.subTest(bad=bad), self.assertRaises(RuntimeError):
+                vm.parse_second_disk_refusal(bad)
+        iso, image, variables, spare = (Path("/test") / f for f in
+                                         ("fixture.iso", "blank.raw", "vars.fd", "spare.raw"))
+        args = vm.commands(iso, image, variables, "tcg", spare=spare)
+        nodes = [json.loads(args[i + 1]) for i, flag in enumerate(args) if flag == "-blockdev"]
+        self.assertEqual(nodes[-1]["file"]["filename"], str(spare))
+        self.assertEqual(len(nodes), 3)
+        self.assertNotIn("-virtfs", args)
+
     def test_sparse_disk_creation_is_exclusive(self):
         with tempfile.TemporaryDirectory() as work:
             disk = Path(work) / "blank.raw"
