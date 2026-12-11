@@ -27,7 +27,7 @@ def commands(iso, disk, variables, accel):
     return [
         "qemu-system-x86_64", "-m", "2048", "-smp", "2", "-accel", accel,
         "-display", "none", "-serial", "stdio", "-monitor", "none",
-        "-no-reboot", "-nic", "none",
+        "-no-reboot", "-nodefaults", "-nic", "none",
         "-smbios", "type=1,product=Lunara Installer CI",
         "-drive", f"if=pflash,format=raw,readonly=on,file={CODE}",
         "-drive", f"if=pflash,format=raw,file={variables}",

@@ -47,6 +47,16 @@ class InstallerPreflightTest(unittest.TestCase):
             with self.assertRaises(preflight.Refused):
                 preflight.inspect_disk(inventory, token)
 
+    def test_ambiguous_inventory_remains_denied_and_identifies_devices(self):
+        for devices, observed in (
+            ([{"name": "loop0", "type": "loop"}], "loop0"),
+            ([disk(), disk(name="sda", path="/dev/sda")], "/dev/sda"),
+        ):
+            with self.subTest(devices=devices):
+                with self.assertRaisesRegex(preflight.Refused, "exactly one whole disk") as err:
+                    preflight.inspect_disk({"blockdevices": devices}, preflight.SERIAL)
+                self.assertIn(observed, str(err.exception))
+
     def test_preflight_report_and_signature_probe_fail_closed(self):
         responses = {
             "/sys/class/dmi/id/product_name": preflight.PRODUCT,
@@ -62,12 +72,14 @@ class InstallerPreflightTest(unittest.TestCase):
                 "overlay\n", json.dumps({"blockdevices": [disk(), {"type": "rom"}]}),
                 "overlay\n", json.dumps({"blockdevices": [disk()]})
             ]))
+            settle = stack.enter_context(patch.object(preflight.subprocess, "check_call"))
             probe = stack.enter_context(patch.object(preflight.subprocess, "run", side_effect=[
                 subprocess.CompletedProcess([], 2, "", ""),
                 subprocess.CompletedProcess([], 8, "", ""),
             ]))
             report = preflight.preflight()
             self.assertEqual(report["result"], "preflight-ok")
+            settle.assert_called_once_with(["/usr/bin/udevadm", "settle", "--timeout=15"], timeout=20)
             self.assertEqual(report["target"], "/dev/vda")
             self.assertIs(report["writes_performed"], False)
             self.assertEqual(probe.call_args.args[0], ["/usr/sbin/blkid", "-p", "-o", "export", "/dev/vda"])

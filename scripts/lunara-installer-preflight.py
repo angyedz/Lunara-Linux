@@ -33,7 +33,11 @@ def inspect_disk(inventory, serial):
     require(isinstance(devices, list)
             and all(isinstance(item, dict) for item in devices), "invalid lsblk inventory")
     disks = [item for item in devices if item.get("type") == "disk"]
-    require(len(disks) == 1, "expected exactly one whole disk in the disposable VM")
+    if len(disks) != 1:
+        summary = [{key: item.get(key) for key in ("name", "path", "type", "rm", "size")}
+                   for item in devices]
+        raise Refused("expected exactly one whole disk in the disposable VM; "
+                      "lsblk inventory: " + json.dumps(summary, sort_keys=True))
     disk = disks[0]
     require(disk.get("path") == TARGET, "expected the sole test disk at /dev/vda")
     require(disk.get("ro") is False and disk.get("rm") is False,
@@ -64,6 +68,8 @@ def preflight():
         text=True, timeout=5,
     ).strip() == "overlay", "root is not the expected live overlay")
 
+    # Device nodes can exist before udev has finished assigning their metadata.
+    subprocess.check_call(["/usr/bin/udevadm", "settle", "--timeout=15"], timeout=20)
     require(stat.S_ISBLK(Path(TARGET).lstat().st_mode), "test disk path is not a block device")
     serial = read("/sys/class/block/vda/serial")
     inventory = json.loads(subprocess.check_output([
