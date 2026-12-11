@@ -7,6 +7,7 @@
   "windowPlacement": "center",
   "sidebar": "widget",
   "navigation": "none",
+  "slideshow": ["lunara.svg"],
   "strings": {
     "productName": "Lunara (UI preview only)",
     "shortProductName": "Lunara",

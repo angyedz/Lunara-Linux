@@ -26,6 +26,9 @@ def validate_preview(config):
         raise RuntimeError("UI fixture must contain only the packaged welcome view")
     if welcome.get("requirements") != {"check": [], "required": []}:
         raise RuntimeError("UI fixture must not run disk or network requirement probes")
+    if (branding.get("slideshow") != ["lunara.svg"]
+            or not (config / "branding/lunara-preview/lunara.svg").is_file()):
+        raise RuntimeError("UI fixture requires the local static slideshow asset")
     if (branding.get("navigation") != "none"
             or branding.get("strings", {}).get("productName") != "Lunara (UI preview only)"):
         raise RuntimeError("UI fixture must have no installer navigation and must be clearly labeled")

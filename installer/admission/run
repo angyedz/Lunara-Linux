@@ -1,4 +1,12 @@
 #!/bin/bash
 set -euo pipefail
-trap 'systemctl --no-block poweroff' EXIT
+report_exit() {
+    local status=$?
+    if (( status != 0 )); then
+        printf 'Lunara installer admission exited with status %s\n' "$status" >&2
+    fi
+    systemctl --no-block poweroff
+}
+trap report_exit EXIT
+printf 'Lunara installer admission: checking optical media and untouched disk\n'
 /usr/bin/python3 /usr/lib/lunara/lunara-installer-write-gate.py --disposable-install-test --check-only

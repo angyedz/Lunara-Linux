@@ -1,12 +1,14 @@
 [Unit]
 Description=Lunara disposable offline installer admission only
 ConditionKernelCommandLine=lunara.installer=calamares-test
-After=local-fs.target systemd-udev-trigger.service
-RequiresMountsFor=/cdrom
+# Casper carries its initramfs media mount across switch-root. It is not
+# provisioned by this unit; the read-only gate verifies its exact source.
+After=systemd-udev-trigger.service
 
 [Service]
 Type=oneshot
 TimeoutStartSec=180
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/usr/lib/lunara/installer-admission-run
 StandardOutput=journal+console
 StandardError=inherit

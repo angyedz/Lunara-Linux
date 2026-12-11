@@ -136,7 +136,10 @@ def run(iso, output, *, second_disk=False, manifest=None):
                                 str(candidate), str(original)], timeout=90, check=True)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
             if logfile.exists():
-                print(logfile.read_text(errors="replace")[-14000:], file=sys.stderr)
+                serial = logfile.read_text(errors="replace")
+                if len(serial) > 18000:
+                    serial = serial[:4000] + "\n[... earlier boot output omitted ...]\n" + serial[-14000:]
+                print(serial, file=sys.stderr)
             raise
         (output / "installer-preflight.json").write_text(json.dumps(result, indent=2) + "\n")
         if manifest is not None:
