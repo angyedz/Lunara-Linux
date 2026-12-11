@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "state": "not-runnable",
+  "requires": {
+    "product": "Lunara CI Install Test",
+    "boot_token": "lunara.installer=calamares-test",
+    "disk": "/dev/vda",
+    "serial": "lunara-install-ci",
+    "firmware": "uefi",
+    "confirmed_erase": true,
+    "fresh_file_backed_qemu_disk_enforced_by_host": true
+  },
+  "module_configs_to_validate": {
+    "partition": {
+      "initialPartitioningChoice": "none",
+      "allowManualPartitioning": false,
+      "defaultPartitionTableType": "gpt",
+      "defaultFileSystemType": "ext4",
+      "availableFileSystemTypes": ["ext4"],
+      "efiSystemPartition": "/boot/efi",
+      "userSwapChoices": ["none"]
+    },
+    "unpackfs": {
+      "unpack": [
+        {
+          "source": "/cdrom/lunara-installer/filesystem.squashfs",
+          "sourcefs": "squashfs",
+          "destination": ""
+        }
+      ]
+    },
+    "bootloader": {
+      "efiBootLoader": "grub"
+    }
+  },
+  "checks_before_written_marker": [
+    "revalidate target identity immediately before the first partition job",
+    "validate mounted ext4 root and vfat ESP belong to the same /dev/vda before unpacking",
+    "ensure fstab root and ESP UUIDs match the mounted partitions",
+    "confirm installed user, kernel and regenerated initramfs",
+    "verify GRUB EFI fallback and config on the installed filesystem",
+    "confirm live Casper boot configuration and test-media units did not transfer to the target"
+  ]
+}

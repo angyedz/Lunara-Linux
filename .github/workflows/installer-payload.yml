@@ -1,0 +1,39 @@
+name: Installer payload and admission contract
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['features/lmr-platform']
+    paths:
+      - '.github/workflows/installer-payload.yml'
+      - 'scripts/stage-installer-payload.py'
+      - 'scripts/lunara-installer-write-gate.py'
+      - 'scripts/lunara-installer-preflight.py'
+      - 'tests/test_installer_payload.py'
+      - 'tests/test_installer_write_gate.py'
+      - 'installer/calamares-write/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunara-installer-payload
+  cancel-in-progress: true
+
+jobs:
+  archive-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install SquashFS tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          command -v mksquashfs unsquashfs
+      - name: Check the real archive and read-only admission contract
+        run: |
+          python3 -m unittest discover -s tests -p test_installer_payload.py -v
+          python3 -m unittest discover -s tests -p test_installer_write_gate.py -v

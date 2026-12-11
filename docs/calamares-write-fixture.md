@@ -1,0 +1,51 @@
+# Calamares disposable write-test admission
+
+This slice does not launch Calamares, partition, mount, start a service, or
+create a writable ISO. It builds on the verified read-only preflight and the
+separate welcome-only UI, but cannot be mistaken for either an install or a
+successful reboot. The plan in `installer/calamares-write/plan.json` is design
+input, **not** a Calamares settings file or an enabled job sequence.
+
+In a purpose-built, file-backed throwaway VM only, the future fixture can run
+the following with both scripts from the checkout installed beside each other:
+
+```sh
+sudo python3 scripts/lunara-installer-write-gate.py --disposable-install-test --check-only
+```
+
+The check requires the separate SMBIOS string `Lunara CI Install Test`, the
+distinct `lunara.installer=calamares-test` token, a real UEFI Casper boot
+with overlay root, and a read-only ISO mounted as `/cdrom` from `/dev/sr0`.
+It verifies the source payload's manifest, length, SHA-256, matching kernel
+metadata and basic SquashFS header, then verifies that its only whole disk is
+the fresh VirtIO fixture. It checks the block node's sysfs identity, serial
+`lunara-install-ci`, mount/partition metadata, and the absence of a detected
+signature. It still cannot attest that a disk is file-backed: the host must
+create the file and must not expose any existing disks or passthrough devices.
+
+`LUNARA_INSTALL_TEST_ADMISSION_OK` is readiness information, not an erase
+approval. It is not reusable permission to write later: a real installer
+must revalidate disk identity and use the exact checked target immediately
+before its first destructive operation. Neither accepted nor rejected
+checks mount, partition or modify the disk. The `WRITTEN` and disk-only
+`BOOT_OK` markers are intentionally absent.
+
+The candidate keys are documented in the pinned Calamares 3.3.14
+[partition config](https://github.com/calamares/calamares/blob/v3.3.14/src/modules/partition/partition.conf),
+[unpackfs config](https://github.com/calamares/calamares/blob/v3.3.14/src/modules/unpackfs/unpackfs.conf),
+[initramfs config](https://github.com/calamares/calamares/blob/v3.3.14/src/modules/initramfs/initramfs.conf)
+and [GRUB config interface](https://github.com/calamares/calamares/blob/v3.3.14/src/modules/bootloader/bootloader.conf).
+They still need validation against the installed Ubuntu package in the guest.
+The default partition choice is intentionally **none**; no automatic erase
+or simulated click is configured.
+
+The independent payload builder must provide `manifest.json`, `SHA256SUMS`
+and `filesystem.squashfs` under `/cdrom/lunara-installer`. These local
+checksums guard against an inconsistent fixture, not an untrusted ISO.
+Before enabling install jobs, verify that the payload includes matching
+kernel, initramfs and UEFI GRUB packages and that live Casper-only behavior
+is absent. The intended jobs and separate verification steps cover mounted
+root and ESP, UUID-based fstab, matching regenerated initramfs, a regular user,
+and usable EFI GRUB. Only after target checks pass may the guest emit the
+write marker; only a separate VM boot from the disk with the ISO removed may
+emit the installed-system marker.
