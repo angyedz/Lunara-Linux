@@ -78,15 +78,21 @@ jobs:
               --repository "$GITHUB_REPOSITORY" --commit "$source_commit" \
               --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Rehearse the live preview bundle from the verified ISO
+        shell: bash
+        run: |
+          source_commit=$(git rev-parse HEAD)
+          python3 scripts/desktop-iso-manifest.py stage dist dist/release-stage \
+            --repository "$GITHUB_REPOSITORY" --commit "$source_commit" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+          cd dist/release-stage
+          sha256sum --check SHA256SUMS
+          python3 desktop-iso-manifest.py verify .
       - name: Upload verified desktop Live ISO
         uses: actions/upload-artifact@v4
         with:
           name: lunara-desktop-amd64
-          path: |
-            dist/lunara-amd64.iso
-            dist/SHA256SUMS
-            dist/packages.tsv
-            dist/desktop-iso-manifest.json
+          path: dist/release-stage/
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

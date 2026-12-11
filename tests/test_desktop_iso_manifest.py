@@ -71,3 +71,64 @@ class DesktopIsoManifestTests(unittest.TestCase):
         result = self.command("verify")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("does not match the manifest", result.stderr)
+
+    def test_stage_produces_self_verifying_bundle(self):
+        manifest = self.create()
+        destination = self.directory / "preview-bundle"
+        result = self.command("stage", [str(destination), *SOURCE])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            {path.name for path in destination.iterdir()},
+            {IMAGE, "packages.tsv", "SHA256SUMS", "desktop-iso-manifest.json",
+             "desktop-iso-manifest.py", "README.txt"},
+        )
+        self.assertEqual(json.loads((destination / "desktop-iso-manifest.json").read_text()), manifest)
+        self.assertEqual((destination / IMAGE).read_bytes(), (self.directory / IMAGE).read_bytes())
+        result = subprocess.run(
+            [sys.executable, "desktop-iso-manifest.py", "verify", "."],
+            cwd=destination, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("not an installer", (destination / "README.txt").read_text())
+
+    def test_stage_rejects_wrong_build(self):
+        self.create()
+        destination = self.directory / "preview-bundle"
+        for index, value in ((1, "other/repo"), (3, "b" * 40), (5, "124"), (7, "3")):
+            with self.subTest(field=SOURCE[index - 1]):
+                expected = SOURCE.copy()
+                expected[index] = value
+                result = self.command("stage", [str(destination), *expected])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("does not match the expected", result.stderr)
+                self.assertFalse(destination.exists())
+
+    def test_stage_rejects_corrupted_files_and_leaves_no_bundle(self):
+        self.create()
+        destination = self.directory / "preview-bundle"
+        (self.directory / "packages.tsv").write_text("different list")
+        result = self.command("stage", [str(destination), *SOURCE])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match the manifest", result.stderr)
+        self.assertFalse(destination.exists())
+        self.assertEqual(list(self.directory.glob(".lunara-stage-*")), [])
+
+    def test_stage_does_not_replace_existing_destination(self):
+        self.create()
+        destination = self.directory / "preview-bundle"
+        destination.mkdir()
+        (destination / "keep").touch()
+        result = self.command("stage", [str(destination), *SOURCE])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual({item.name for item in destination.iterdir()}, {"keep"})
+
+    def test_stage_rejects_symlink_inputs(self):
+        self.create()
+        destination = self.directory / "preview-bundle"
+        package_list = self.directory / "packages.tsv"
+        package_list.rename(self.directory / "actual-list")
+        package_list.symlink_to("actual-list")
+        result = self.command("stage", [str(destination), *SOURCE])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must be a regular file", result.stderr)
+        self.assertFalse(destination.exists())

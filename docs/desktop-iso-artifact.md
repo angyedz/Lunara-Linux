@@ -26,3 +26,32 @@ The manifest is generated after the desktop boot and screenshot checks
 pass. It is unsigned build metadata, not a cryptographic attestation or
 proof of authenticity on its own. Download the ZIP from a trusted Actions
 run; a checksum from the same untrusted location cannot establish trust.
+
+## Stage a local release candidate (no publication)
+
+Confirm that the chosen desktop preview run succeeded, then copy its
+repository, full commit SHA, run ID and attempt from trusted GitHub run
+details. After extracting the artifact, create a local bundle:
+
+```sh
+python3 scripts/desktop-iso-manifest.py stage ./extracted-artifact ./preview-bundle \
+  --repository angyedz/Lunara-Linux --commit "$SOURCE_COMMIT" \
+  --run-id "$RUN_ID" --run-attempt "$RUN_ATTEMPT"
+```
+
+The destination must not exist; its parent directory must exist and have room
+for a second copy of the ISO. Staging copies only the four files needed for
+verification, validates the copy against the expected run and manifest, and
+adds a short README and standalone verifier. If any check fails, no new
+bundle directory is left behind. Staging is offline and does not create a
+release, sign files, or establish that a run was trusted; the operator must
+select the successful run independently.
+
+```sh
+cd preview-bundle
+sha256sum --check SHA256SUMS
+python3 desktop-iso-manifest.py verify .
+```
+
+The QEMU preview does not qualify real hardware. Test in a disposable VM
+before trying a live boot on a physical machine.
