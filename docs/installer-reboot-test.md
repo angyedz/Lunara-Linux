@@ -1,0 +1,44 @@
+# Development-only installer disk-reboot test
+
+This host harness is not wired into the normal ISO build or CI. It is not
+an installer and passing its host-side tests does not establish that Lunara
+can be installed. It requires a separately instrumented installer **write
+test ISO** with the guest behavior below; the read-only preflight ISO and
+normal Desktop preview are not valid substitutes.
+
+On an unprivileged Linux host with `qemu-system-x86_64`, `qemu-img`, Linux
+seccomp support and the standard non-Secure-Boot Ubuntu OVMF 4M firmware
+files, run:
+
+```sh
+python3 tests/installer-reboot-vm.py /path/to/installer-write-test.iso ./new-output-directory
+```
+
+The test uses software emulation, 3 GiB VM memory and two guest CPUs.
+Allow space under `/tmp` for one 16 GiB disk image (sparse initially, but it
+can grow during installation). The output directory must not already
+exist. The output retains bounded serial logs and, only on success, a
+JSON report. The temporary firmware variables, disk and blank reference
+are discarded even on failure. There is no existing-disk option: use
+only a trusted project test ISO and do not run this command with sudo.
+
+The first QEMU boot receives an exclusively created raw disk as its only
+writable guest drive, a private OVMF variables copy, and a verified ordinary
+ISO file passed read-only. No host disk or USB passthrough, filesystem share,
+virtual network interface, or monitor is configured. The harness selects
+the dedicated serial GRUB entry `Lunara installer write test` with hotkey
+`i`; that entry must pass `lunara.installer=calamares-test`. The guest may
+only target its 16 GiB `/dev/vda`, whose serial is `lunara-install-ci`,
+and only when the SMBIOS product is `Lunara CI Install Test`. It must emit
+`LUNARA_INSTALL_TEST_WRITTEN` on its own serial line only after installation
+has finished and the filesystems have been flushed, then power off.
+
+The host rejects a still-blank disk even if the live guest emitted the
+expected marker. The second QEMU process receives the same disk and
+OVMF variables but **no ISO, optical device, or ISO file descriptor**.
+The installed root must confirm it booted from the VM disk (not the live
+environment), emit `LUNARA_INSTALLED_BOOT_OK` on a separate line, then power
+off. The host rejects a marker from the wrong phase, duplicates and any
+`LUNARA_INSTALL_TEST_REFUSED`, `LUNARA_INSTALL_TEST_FAILED` or
+`LUNARA_INSTALLED_BOOT_FAILED` marker. The guest write test is not a
+hardware, Secure Boot or user-facing installer qualification.

@@ -1,0 +1,30 @@
+{
+  "componentName": "lunara-preview",
+  "welcomeStyleCalamares": false,
+  "welcomeExpandingLogo": false,
+  "windowExpanding": "normal",
+  "windowSize": "880px,560px",
+  "windowPlacement": "center",
+  "sidebar": "widget",
+  "navigation": "none",
+  "strings": {
+    "productName": "Lunara (UI preview only)",
+    "shortProductName": "Lunara",
+    "version": "development",
+    "shortVersion": "dev",
+    "versionedName": "Lunara installer UI preview",
+    "shortVersionedName": "Lunara preview",
+    "bootloaderEntryName": "Lunara"
+  },
+  "images": {
+    "productIcon": "lunara.svg",
+    "productLogo": "lunara.svg",
+    "productWelcome": "lunara.svg"
+  },
+  "style": {
+    "SidebarBackground": "#171c2a",
+    "SidebarText": "#e6e9f4",
+    "SidebarBackgroundCurrent": "#343f63",
+    "SidebarTextCurrent": "#ffffff"
+  }
+}

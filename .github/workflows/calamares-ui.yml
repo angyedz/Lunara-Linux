@@ -1,0 +1,41 @@
+name: Calamares welcome UI fixture
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['features/lmr-platform']
+    paths:
+      - '.github/workflows/calamares-ui.yml'
+      - 'installer/calamares-preview/**'
+      - 'tests/test_calamares_preview.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunara-calamares-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  welcome-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_calamares_preview.py
+      - name: Record actual Resolute Calamares welcome window status
+        run: |
+          set -o pipefail
+          mkdir -p out
+          bash installer/calamares-preview/run.sh 2>&1 | tee out/calamares-preview.log
+          grep -F 'LUNARA_CALAMARES_UI_OK: welcome window mapped' out/calamares-preview.log
+      - name: Preserve UI diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calamares-ui-diagnostics
+          path: out/calamares-preview.log
+          if-no-files-found: warn
+          retention-days: 7
