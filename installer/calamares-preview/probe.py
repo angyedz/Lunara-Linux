@@ -171,6 +171,8 @@ def main():
     signal.signal(signal.SIGINT, interrupted)
     stage("checking preview-only configuration and absence of block devices")
     validate_preview(CONFIG)
+    if not (CONFIG / "qml/calamares/slideshow/qmldir").is_file():
+        raise RuntimeError("Calamares application config lacks the packaged QML runtime")
     inspect_isolation(Path("/dev"))
     status = subprocess.check_output(
         ["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "calamares"],

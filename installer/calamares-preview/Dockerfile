@@ -6,5 +6,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY config/ /opt/lunara-calamares/
+# --config overrides the application data directory, including its QML tree.
+RUN test -r /usr/share/calamares/qml/calamares/slideshow/qmldir \
+ && ln -s /usr/share/calamares/qml /opt/lunara-calamares/qml
 COPY probe.py /usr/local/lib/lunara/calamares-preview-probe.py
 ENTRYPOINT ["/usr/bin/python3", "-u", "/usr/local/lib/lunara/calamares-preview-probe.py"]
