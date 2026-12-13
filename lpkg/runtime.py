@@ -536,6 +536,11 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list")
     sub.add_parser("settings-json", help="read-only application integration API")
+    catalog = sub.add_parser("catalog", help="discover projects in a local module catalog")
+    catalog.add_argument("id", nargs="?", help="optional exact project ID")
+    catalog.add_argument("--channel", choices=("official", "community"))
+    catalog.add_argument("--file", type=Path, help="read a separate local catalog JSON file")
+    catalog.add_argument("--json", action="store_true", help="emit a versioned JSON report")
     diagnostics = sub.add_parser("doctor", help="inspect current boot policy and local module metadata")
     diagnostics.add_argument("id", nargs="?", help="optional installed module ID")
     diagnostics.add_argument("--json", action="store_true", help="output a versioned JSON report")
@@ -562,6 +567,10 @@ def main():
     runner.add_argument("id")
     runner.add_argument("mode", choices=["isolated", "hybrid", "native"])
     args = parser.parse_args()
+    if args.action == "catalog":
+        from module_catalog import show
+        show(args)
+        return
     store = Store()
     if args.action == "doctor":
         report = doctor(store, args.id)

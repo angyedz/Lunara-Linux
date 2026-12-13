@@ -70,3 +70,33 @@ real source and preferences in a disposable VM, check both
 `apt-cache policy lunara-lpkg` and `apt-cache policy bash`; the former must
 come from Lunara, and native packages must stay with Ubuntu. Do not copy
 the example URL, fixture keys, or empty packages to real systems.
+
+## Rehearse key rotation and recover a staged archive
+
+Run `make deb` and then `bash scripts/test-staged-apt-rotation.sh dist/lunara-lpkg.deb`.
+The rehearsal uses an isolated APT cache and a disposable `file:` source.
+It generates two test signers and a second package revision. Neither
+package is installed, and the host's APT configuration remains untouched.
+
+1. With the old signer still serving the archive, give clients an overlap
+   keyring scoped to that source through `Signed-By`. Verify they can
+   still read the old archive.
+2. Switch the archive to the new signer and verify the exact package bytes.
+   Clients that received only the old key must refuse the new signature.
+3. After the rollout is confirmed, retire the old key from the scoped
+   client keyring. Verify that an old-signed archive is rejected.
+4. A valid signature does not excuse expired Release metadata. Preserve
+   APT date and expiry checks. Before `Valid-Until`, stage fresh metadata
+   signed with the current key. Never reuse expired metadata by relaxing APT.
+5. If package contents fail their signed hash check, restore the last
+   verified complete snapshot at the same or newer package version,
+   keeping the current signer and valid metadata. The test restores the
+   intact snapshot, then rechecks the candidate and compares the downloaded
+   bytes with the original package.
+
+The local atomic symlink switch models a snapshot change; it is **not**
+a publishing command or a hosted-server/CDN test. Real clients need a
+trusted channel to receive the new scoped public key ahead of the switch.
+Keep signing material offline and retain previous immutable pool objects
+for in-flight clients without re-enabling a retired key or serving stale
+metadata.

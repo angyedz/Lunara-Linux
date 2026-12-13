@@ -25,9 +25,10 @@ Description: Lunara package frontend and module runtime
 CONTROL
 install -Dm755 "$repo/lpkg/lpkg.py" "$stage/usr/bin/lpkg"
 install -Dm644 "$repo/lpkg/profiles.json" "$stage/usr/share/lunara/profiles.json"
+install -Dm644 "$repo/lpkg/module-catalog.json" "$stage/usr/share/lunara/module-catalog.json"
 install -Dm755 "$repo/lpkg/lunara-modules-generator" "$stage/usr/lib/systemd/system-generators/lunara-modules"
 install -Dm644 "$repo/lpkg/examples/network-priority.json" "$stage/usr/share/lunara/modules/examples/network-priority.json"
-for engine in extensions.py runtime.py apt_guard.py ota.py module_api.py; do
+for engine in extensions.py runtime.py apt_guard.py ota.py module_api.py module_catalog.py; do
     install -Dm644 "$repo/lpkg/$engine" "$stage/usr/lib/lunara/$engine"
 done
 for unit in "$repo"/lpkg/systemd/*.service "$repo"/lpkg/systemd/*.timer; do

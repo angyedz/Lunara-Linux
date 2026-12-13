@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "projects": [
+    {
+      "id": "runtime-demo",
+      "channel": "official",
+      "repository": "angyedz/Lunara-Linux",
+      "path": "lpkg/examples/runtime-demo",
+      "title": "LMR isolated runtime example",
+      "summary": "First-party demonstration source in the Lunara project. Look on the modular runtime feature branch; this entry is not an update feed."
+    }
+  ]
+}

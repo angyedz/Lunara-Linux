@@ -30,6 +30,7 @@ jobs:
           dpkg-query -S /usr/bin/lpkg | grep -Fx 'lunara-lpkg: /usr/bin/lpkg'
           dpkg-query -W -f='${Version}\n' lunara-lpkg | grep -Fx "$version"
           lpkg --version
+          lpkg module catalog runtime-demo --channel official --json | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["catalog_origin"] == "bundled" and p["discovery_only"] and p["projects"][0]["id"] == "runtime-demo"'
           sudo systemctl daemon-reload
           systemd-analyze verify lpkg/systemd/*.service lpkg/systemd/lunara-module-ota.timer
           python3 lpkg/build-module.py lpkg/examples/runtime-demo /tmp/runtime-demo.lmod
@@ -121,6 +122,8 @@ jobs:
         run: |
           make deb
           bash scripts/test-staged-apt.sh dist/lunara-lpkg.deb
+      - name: Rehearse key rotation, expiry and archive recovery
+        run: bash scripts/test-staged-apt-rotation.sh dist/lunara-lpkg.deb
       - name: Verify signed archive and TLS trust
         run: bash scripts/test-lpkg-apt.sh
 

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "projects": [
+    {
+      "id": "community-fixture",
+      "channel": "community",
+      "repository": "lunara-fictional-fixture/Example-Gallery",
+      "title": "Synthetic community example",
+      "summary": "Test-only placeholder; it does not identify a real endorsement or update feed."
+    },
+    {
+      "id": "official-fixture",
+      "channel": "official",
+      "repository": "lunara-fictional-fixture/Example-Lab",
+      "path": "examples/test",
+      "title": "Synthetic official example",
+      "summary": "Only here to test channel filtering and the treatment of self-declared labels."
+    }
+  ]
+}
