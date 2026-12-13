@@ -28,3 +28,11 @@ the disposable-guest gate. Staging does not change ordinary live ISOs,
 partition a disk, configure fstab, set up UEFI/GRUB, regenerate the
 installed initramfs or create an account. Do not treat the payload as
 bootable until the disk-only QEMU reboot test passes.
+
+For the disposable admission ISO, `--require-desktop` checks the real
+Plasma X11, KWin and SDDM files, requires the regular SDDM graphical
+login target, and rejects Lunara live autologin overrides. The builder
+reads the desktop files back from the SquashFS and compares their hashes
+as it already does for the kernel and initramfs. The admission ISO itself
+boots to text mode; its test remains read-only. This verifies contents,
+not disk installation or an actual KDE login from an installed system.

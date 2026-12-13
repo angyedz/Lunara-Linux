@@ -27,7 +27,7 @@ case "$profile" in
         image=lunara-installer-preflight-amd64.iso
         ;;
     installer-admission)
-        packages=$(paste -sd, config/packages.list)
+        packages=$(cat config/packages.list config/desktop-packages.list | paste -sd,)
         grub_config=installer/admission/grub.cfg
         destination=dist/installer-admission
         image=lunara-installer-admission-amd64.iso
@@ -80,7 +80,7 @@ if [[ "$profile" == desktop ]]; then
 fi
 if [[ "$profile" == installer-admission ]]; then
     # Stage the installed tree before attaching any fixture-only admission files.
-    python3 "$repo/scripts/stage-installer-payload.py" "$root" "$iso/lunara-installer"
+    python3 "$repo/scripts/stage-installer-payload.py" --require-desktop "$root" "$iso/lunara-installer"
     install -Dm644 "$repo/scripts/lunara-installer-preflight.py" "$root/usr/lib/lunara/lunara-installer-preflight.py"
     install -Dm644 "$repo/scripts/lunara-installer-write-gate.py" "$root/usr/lib/lunara/lunara-installer-write-gate.py"
     install -Dm755 "$repo/installer/admission/run" "$root/usr/lib/lunara/installer-admission-run"

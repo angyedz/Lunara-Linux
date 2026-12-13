@@ -15,6 +15,11 @@ printf '127.0.0.1 localhost\n127.0.1.1 lunara\n' > "$root/etc/hosts"
 
 if [[ ${LUNARA_PROFILE:-base} == desktop ]]; then
     bash "$repo/desktop/preview/configure.sh" "$root"
+elif [[ ${LUNARA_PROFILE:-base} == installer-admission ]]; then
+    # Stage a normal login-capable KDE installation, never the live autologin
+    # configuration. The admission ISO itself selects text mode at boot.
+    systemctl --root="$root" enable sddm.service
+    systemctl --root="$root" set-default graphical.target
 elif [[ ${LUNARA_PROFILE:-base} == installer-preflight ]]; then
     install -Dm644 "$repo/scripts/lunara-installer-preflight.py" "$root/usr/lib/lunara/installer-preflight.py"
     install -Dm755 "$repo/installer/preflight/run" "$root/usr/lib/lunara/installer-preflight-run"

@@ -25,6 +25,12 @@ LIVE_FILES = {
     "usr/lib/lunara/verify-x11", "usr/lib/lunara/installer-preflight.py",
     "usr/lib/lunara/installer-preflight-run", "usr/share/lunara/preview-sddm.conf",
 }
+DESKTOP_FILES = {
+    "usr/share/xsessions/plasmax11.desktop": False,
+    "usr/bin/kwin_x11": True,
+    "usr/bin/plasmashell": True,
+    "usr/bin/sddm": True,
+}
 SECRET_DIRS = {"home", "root/.ssh", "root/.gnupg", "etc/NetworkManager/system-connections"}
 
 
@@ -108,6 +114,29 @@ def rootfs_plan(root, mountinfo=None):
     return {"kernel_version": version, "kernel": kernel, "initrd": initrd}, sorted(excludes)
 
 
+def check_desktop(root):
+    for name, executable in DESKTOP_FILES.items():
+        path = root / name
+        info = path.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_size > 0
+                and (not executable or info.st_mode & 0o111),
+                f"missing usable KDE login component: /{name}")
+    for name, unit in {
+        "default.target": "graphical.target",
+        "display-manager.service": "sddm.service",
+    }.items():
+        link = root / "etc/systemd/system" / name
+        require(link.is_symlink() and PurePosixPath(os.readlink(link)).name == unit,
+                f"installed desktop does not select {unit}")
+    # Generated Lunara preview overrides must not even be present at this
+    # packaging boundary; never turn a live autologin into an installed login.
+    for name in sorted(LIVE_FILES):
+        if "/sddm" in name:
+            path = root / name
+            require(not (path.exists() or path.is_symlink()),
+                    f"live autologin override in desktop rootfs: /{name}")
+
+
 def sha256(stream):
     digest = hashlib.sha256()
     for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -115,7 +144,7 @@ def sha256(stream):
     return digest.hexdigest()
 
 
-def stage(root, output, epoch, metadata, excludes):
+def stage(root, output, epoch, metadata, excludes, *, require_desktop=False):
     require(0 <= epoch < 2**32, "SOURCE_DATE_EPOCH outside SquashFS range")
     require(not output.exists() and not output.is_symlink() and root not in output.parents and output != root,
             "output must be a new directory outside the source rootfs")
@@ -128,8 +157,10 @@ def stage(root, output, epoch, metadata, excludes):
         command = ["mksquashfs", str(root), str(image), "-noappend", "-no-progress", "-processors", "1",
                    "-comp", "zstd", "-exit-on-error", "-mkfs-time", str(epoch), "-all-time", str(epoch)]
         subprocess.run(command + (["-e", *excludes] if excludes else []), env=env, check=True)
-        for field in ("kernel", "initrd"):
-            name = metadata[field]
+        verified_files = [metadata["kernel"], metadata["initrd"]]
+        if require_desktop:
+            verified_files.extend(DESKTOP_FILES)
+        for name in verified_files:
             with (root / name).open("rb") as stream:
                 expected = sha256(stream)
             with subprocess.Popen(["unsquashfs", "-processors", "1", "-cat", str(image), name],
@@ -152,10 +183,13 @@ def main():
     parser.add_argument("rootfs", type=Path)
     parser.add_argument("output", nargs="?", type=Path)
     parser.add_argument("--check-source", action="store_true", help="only validate source and print the plan")
+    parser.add_argument("--require-desktop", action="store_true", help="require normal KDE/X11 and SDDM files")
     args = parser.parse_args()
     try:
         root = args.rootfs.resolve(strict=True)
         metadata, excludes = rootfs_plan(root)
+        if args.require_desktop:
+            check_desktop(root)
         if args.check_source:
             require(args.output is None, "no output allowed in check-only mode")
             print(json.dumps({**metadata, "excludes": excludes}, sort_keys=True))
@@ -163,7 +197,8 @@ def main():
             require(args.output is not None, "specify an output directory or --check-source")
             value = os.environ.get("SOURCE_DATE_EPOCH", "")
             require(re.fullmatch(r"[0-9]{1,10}", value), "set SOURCE_DATE_EPOCH to a UTC timestamp")
-            stage(root, args.output.parent.resolve(strict=True) / args.output.name, int(value), metadata, excludes)
+            stage(root, args.output.parent.resolve(strict=True) / args.output.name, int(value), metadata, excludes,
+                  require_desktop=args.require_desktop)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"installer payload: {error}\n")
 

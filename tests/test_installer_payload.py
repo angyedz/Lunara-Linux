@@ -39,6 +39,44 @@ class InstallerPayloadTests(unittest.TestCase):
         self.assertEqual(plan["initrd"], "boot/initrd.img-1-test")
         self.assertEqual(set(plan["excludes"]), {self.wants, "run/not-persistent"})
 
+    def configure_desktop_fixture(self):
+        for name in ("usr/share/xsessions/plasmax11.desktop", "usr/bin/kwin_x11",
+                     "usr/bin/plasmashell", "usr/bin/sddm"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name)
+            if name.startswith("usr/bin/"):
+                path.chmod(0o755)
+        units = self.root / "etc/systemd/system"
+        (units / "default.target").symlink_to("/usr/lib/systemd/system/graphical.target")
+        (units / "display-manager.service").symlink_to("/usr/lib/systemd/system/sddm.service")
+
+    def test_desktop_requires_ordinary_graphical_login_configuration(self):
+        self.configure_desktop_fixture()
+        proc = self.cli("--check-source", "--require-desktop")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        path = self.root / "etc/sddm.conf.d/99-lunara-preview.conf"
+        path.parent.mkdir()
+        path.write_text("[Autologin]\nUser=lunara\n")
+        proc = self.cli("--check-source", "--require-desktop")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("live autologin override", proc.stderr)
+
+    def test_desktop_refuses_nonexecutable_binary_and_wrong_boot_target(self):
+        self.configure_desktop_fixture()
+        binary = self.root / "usr/bin/kwin_x11"
+        binary.chmod(0o644)
+        proc = self.cli("--check-source", "--require-desktop")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("missing usable KDE login component", proc.stderr)
+        binary.chmod(0o755)
+        target = self.root / "etc/systemd/system/default.target"
+        target.unlink()
+        target.symlink_to("/usr/lib/systemd/system/multi-user.target")
+        proc = self.cli("--check-source", "--require-desktop")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("does not select graphical.target", proc.stderr)
+
     def test_rejects_missing_initrd(self):
         (self.root / "boot/initrd.img-1-test").unlink()
         result = self.cli("--check-source")
