@@ -4,9 +4,15 @@ on:
   push:
     branches: ['desktop/preview', 'features/modular-system', 'features/lmr-platform']
   workflow_dispatch:
+    inputs:
+      benchmark_reference_run:
+        description: Optional same-repository Desktop benchmark run ID
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: desktop-preview-${{ github.ref }}
@@ -67,6 +73,34 @@ jobs:
       - name: Boot KDE X11 in QEMU and capture screen
         timeout-minutes: 14
         run: python3 -u tests/desktop-preview.py dist/lunara-amd64.iso dist/preview
+      - name: Check optional benchmark reference run ID
+        if: inputs.benchmark_reference_run != ''
+        env:
+          REFERENCE_RUN: ${{ inputs.benchmark_reference_run }}
+        run: |
+          [[ "$REFERENCE_RUN" =~ ^[0-9]{1,20}$ ]]
+      - name: Download benchmark reference
+        if: inputs.benchmark_reference_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.benchmark_reference_run }}
+          name: lunara-desktop-benchmark
+          path: dist/benchmark-reference
+      - name: Summarize Desktop Live measurements
+        run: |
+          args=()
+          if [[ -d dist/benchmark-reference ]]; then
+            args+=(--baseline dist/benchmark-reference/desktop-benchmark.json)
+          fi
+          python3 tests/desktop_benchmark.py dist/preview/desktop-benchmark.json "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload Desktop benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunara-desktop-benchmark
+          path: dist/preview/desktop-benchmark.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Record verified desktop image metadata
         shell: bash
         run: |

@@ -10,6 +10,8 @@ import tempfile
 import time
 from PIL import Image, ImageChops
 
+import desktop_benchmark as benchmark
+
 
 def command(stream, name, arguments=None):
     request = {"execute": name}
@@ -102,7 +104,7 @@ def main():
         qmp = Path(work) / "qmp.sock"
         control = Path(work) / "control.sock"
         cmd = [
-            "qemu-system-x86_64", "-m", "4096", "-smp", "2",
+            "qemu-system-x86_64", "-m", str(benchmark.MEMORY_MIB), "-smp", str(benchmark.CPUS),
             "-accel", accel, "-display", "none", "-vga", "std",
             "-smbios", "type=1,product=Lunara CI Preview",
             "-serial", f"file:{log}", "-monitor", "none",
@@ -115,6 +117,7 @@ def main():
         ]
         print(f"Booting actual desktop ISO with {accel}", flush=True)
         with ExitStack() as stack, (output / "qemu.log").open("wb") as errors:
+            started_ns = time.monotonic_ns()
             vm = subprocess.Popen(cmd, stdout=errors, stderr=subprocess.STDOUT)
             try:
                 channel = stack.enter_context(connect_preview_control(control))
@@ -138,11 +141,19 @@ def main():
                         if not desktop_captured and (timeout or b"LUNARA_SETTINGS_READY" in serial):
                             raise RuntimeError("Plasma panel did not paint before the capture deadline")
                         if desktop_captured:
+                            desktop_ns = time.monotonic_ns()
                             print("Captured live KDE X11 desktop framebuffer", flush=True)
                             channel.sendall(b"desktop-captured\n")
                     if desktop_captured and b"LUNARA_SETTINGS_READY" in serial:
                         capture(qmp, output / "settings.png")
                         assert_visible_changes(output / "desktop.png", output / "settings.png")
+                        done_ns = time.monotonic_ns()
+                        benchmark.record(
+                            iso, output / "desktop-benchmark.json", accel, serial,
+                            ready_ms=(desktop_ns - started_ns) // 1_000_000,
+                            settings_ms=(done_ns - desktop_ns) // 1_000_000,
+                            source_commit=os.environ.get("GITHUB_SHA"),
+                        )
                         print("Captured live Lunara Settings inside QEMU", flush=True)
                         return
                     time.sleep(2)

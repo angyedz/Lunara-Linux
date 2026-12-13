@@ -60,6 +60,14 @@ main() {
     local port=/dev/virtio-ports/org.lunara.preview
     if wait_for_phase "$STARTUP_TIMEOUT" "$CACHE" desktop_ready; then
         [[ -c "$port" ]] || { echo LUNARA_PREVIEW_CONTROL_MISSING; echo LUNARA_DESKTOP_FAILED; exit 1; }
+        if ! awk '/^MemTotal:/ {total=$2} /^MemAvailable:/ {available=$2}
+            END {
+                if (total <= 0 || available <= 0 || available > total) exit 1
+                printf "LUNARA_PREVIEW_MEMORY total_kib=%d available_kib=%d\n", total, available
+            }' /proc/meminfo; then
+            echo LUNARA_DESKTOP_FAILED
+            exit 1
+        fi
         echo LUNARA_DESKTOP_READY
     else
         fail_preview desktop-ready "$?"
