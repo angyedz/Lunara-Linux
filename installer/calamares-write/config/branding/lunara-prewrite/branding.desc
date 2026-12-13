@@ -1,0 +1,33 @@
+{
+  "componentName": "lunara-prewrite",
+  "welcomeStyleCalamares": false,
+  "welcomeExpandingLogo": false,
+  "windowExpanding": "normal",
+  "windowSize": "880px,560px",
+  "windowPlacement": "center",
+  "sidebar": "widget",
+  "navigation": "widget",
+  "slideshow": [
+    "lunara.svg"
+  ],
+  "strings": {
+    "productName": "Lunara (Pre-write fixture only)",
+    "shortProductName": "Lunara",
+    "version": "development",
+    "shortVersion": "dev",
+    "versionedName": "Lunara native pre-write fixture",
+    "shortVersionedName": "Lunara pre-write",
+    "bootloaderEntryName": "Lunara"
+  },
+  "images": {
+    "productIcon": "lunara.svg",
+    "productLogo": "lunara.svg",
+    "productWelcome": "lunara.svg"
+  },
+  "style": {
+    "SidebarBackground": "#171c2a",
+    "SidebarText": "#e6e9f4",
+    "SidebarBackgroundCurrent": "#343f63",
+    "SidebarTextCurrent": "#ffffff"
+  }
+}

@@ -1,4 +1,4 @@
-"""Verify the genuine Calamares welcome-only window without an install phase."""
+"""Verify packaged Calamares in the closed, diskless welcome/pre-write fixtures."""
 from contextlib import ExitStack
 import json
 import os
@@ -14,6 +14,11 @@ import time
 CONFIG = Path("/opt/lunara-calamares")
 READY_LOG = "STARTUP: Window now visible and ProgressTreeView populated"
 TITLE = "Lunara (UI preview only) Installer"
+NATIVE_TITLE = "Lunara (Pre-write fixture only) Installer"
+NATIVE_VIEWS = ("welcome", "partition", "users", "summary")
+NATIVE_JOB = "lunara-fixture-prewrite"
+JOBS = Path("/usr/lib/lunara/calamares-write/jobs")
+
 DISPLAY = ":88"
 
 
@@ -34,11 +39,47 @@ def validate_preview(config):
         raise RuntimeError("UI fixture must have no installer navigation and must be clearly labeled")
 
 
-def window_id(lines):
+def validate_native(config, jobs):
+    settings = json.loads((config / "settings.conf").read_text())
+    welcome = json.loads((config / "modules/welcome.conf").read_text())
+    branding = json.loads((config / "branding/lunara-prewrite/branding.desc").read_text())
+    descriptor = json.loads((jobs / NATIVE_JOB / "module.desc").read_text())
+    if (settings.get("sequence") != [{"show": list(NATIVE_VIEWS)}, {"exec": [NATIVE_JOB]}]
+            or "instances" in settings or settings.get("modules-search") != [str(JOBS), "local"]
+            or settings.get("branding") != "lunara-prewrite" or settings.get("prompt-install") is not True
+            or settings.get("dont-chroot") is not False or settings.get("oem-setup") is not False):
+        raise RuntimeError("native profile does not match the blocked pre-write candidate")
+    if descriptor != {"type": "job", "name": NATIVE_JOB, "interface": "python", "script": "main.py"}:
+        raise RuntimeError("native profile has an unexpected pre-write job descriptor")
+    if not (jobs / NATIVE_JOB / "main.py").is_file():
+        raise RuntimeError("the candidate pre-write job is missing")
+    if (welcome.get("requirements", {}).get("check") != ["storage", "ram", "root"]
+            or welcome["requirements"].get("required") != ["storage", "ram", "root"]):
+        raise RuntimeError("native profile has an unexpected requirement or network probe")
+    if (branding.get("navigation") != "widget"
+            or branding.get("strings", {}).get("productName") != "Lunara (Pre-write fixture only)"
+            or branding.get("slideshow") != ["lunara.svg"]
+            or not (config / "branding/lunara-prewrite/lunara.svg").is_file()):
+        raise RuntimeError("native profile is not clearly branded as the pre-write fixture")
+
+
+def native_modules_loaded(log):
+    # The upstream loader emits the overall marker only when no listed module
+    # failed. The execution page is counted in addition to the four native views.
+    if "STARTUP: failed modules are" in log or "STARTUP: loadModules for all modules done" not in log:
+        return False
+    if not re.search(r"\b5 view steps loaded\.", log):
+        return False
+    return all(re.search(
+        rf'ViewModule\s+"?{name}@{name}"?\s+loading complete\.', log
+    ) for name in NATIVE_VIEWS)
+
+
+def window_id(lines, title=TITLE):
     for line in lines.splitlines():
         # xwininfo -root -tree emits an ID before the quoted window title.
         match = re.match(r'^\s*(0x[0-9a-f]+)\s+"([^"]+)"', line)
-        if match and match.group(2) == TITLE:
+        if match and match.group(2) == title:
             return match.group(1)
     return None
 
@@ -110,16 +151,19 @@ def try_read(command, env):
     return result.stdout if result.returncode == 0 else None
 
 
-def verify_window(env, log):
+def verify_window(env, log, *, native=False):
     tree = try_read(["/usr/bin/xwininfo", "-root", "-tree"], env)
-    wid = window_id(tree or "")
-    if wid is None or READY_LOG not in log.read_text(errors="replace"):
+    wid = window_id(tree or "", NATIVE_TITLE if native else TITLE)
+    if wid is None:
+        return False
+    log_text = log.read_text(errors="replace")
+    if READY_LOG not in log_text or (native and not native_modules_loaded(log_text)):
         return False
     info = try_read(["/usr/bin/xwininfo", "-id", wid], env)
     return bool(info and "Map State: IsViewable" in info)
 
 
-def start_preview(work):
+def start_preview(work, *, native=False):
     directory = Path(work)
     runtime_dir = directory / "runtime"
     runtime_dir.mkdir(mode=0o700)
@@ -153,10 +197,13 @@ def start_preview(work):
                          "org.freedesktop.DBus.ListNames"]
             wait_ready("D-Bus", bus, lambda: try_read(bus_probe, env) is not None, 12)
 
-            stage("starting Ubuntu Calamares with the Lunara welcome-only config")
+            mode = "native pre-write" if native else "welcome-only"
+            stage(f"starting Ubuntu Calamares with the Lunara {mode} config")
             app = start_child(stack, ["/usr/bin/calamares", "-D8", "--config", str(CONFIG)],
                               env, logs["Calamares"])
-            wait_ready("Calamares welcome window", app, lambda: verify_window(env, logs["Calamares"]), 40)
+            wait_ready(f"Calamares {mode} window", app,
+                       lambda: verify_window(env, logs["Calamares"], native=native),
+                       55 if native else 40)
     finally:
         for name, log in logs.items():
             if log.is_file():
@@ -172,8 +219,15 @@ def interrupted(signum, _frame):
 def main():
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
-    stage("checking preview-only configuration and absence of block devices")
-    validate_preview(CONFIG)
+    mode = os.environ.get("LUNARA_CALAMARES_PROFILE", "welcome")
+    if mode not in ("welcome", "prewrite"):
+        raise RuntimeError("unknown diskless Calamares profile")
+    native = mode == "prewrite"
+    stage("checking diskless configuration and absence of block devices")
+    if native:
+        validate_native(CONFIG, JOBS)
+    else:
+        validate_preview(CONFIG)
     if not (CONFIG / "qml/calamares/slideshow/qmldir").is_file():
         raise RuntimeError("Calamares application config lacks the packaged QML runtime")
     inspect_isolation(Path("/dev"))
@@ -186,8 +240,11 @@ def main():
     stage(f"Ubuntu archive Calamares: {status}")
 
     with tempfile.TemporaryDirectory(prefix="lunara-calamares-ui-") as work:
-        start_preview(work)
-    print("LUNARA_CALAMARES_UI_OK: welcome window mapped; no installation attempted", flush=True)
+        start_preview(work, native=native)
+    if native:
+        print("LUNARA_CALAMARES_PREWRITE_OK: native profile loaded and mapped; no jobs executed", flush=True)
+    else:
+        print("LUNARA_CALAMARES_UI_OK: welcome window mapped; no installation attempted", flush=True)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,12 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+profile=${1:-welcome}
+case "$profile" in
+    welcome) config="$repo/installer/calamares-preview/config"; branding=lunara-preview ;;
+    prewrite) config="$repo/installer/calamares-write/config"; branding=lunara-prewrite ;;
+    *) echo "Unknown diskless Calamares profile: $profile" >&2; exit 2 ;;
+esac
 context=$(mktemp -d)
 image="lunara-calamares-ui-fixture:$(basename "$context" | tr '[:upper:]' '[:lower:]')"
 container="lunara-calamares-ui-$(basename "$context" | tr '[:upper:]' '[:lower:]')"
@@ -14,12 +20,18 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-cp -R "$repo/installer/calamares-preview/config" "$context/config"
+cp -R "$config" "$context/config"
+mkdir "$context/jobs"
+if [[ "$profile" == prewrite ]]; then
+    cp -R "$repo/installer/calamares-write/jobs/lunara-fixture-prewrite" "$context/jobs/"
+else
+    touch "$context/jobs/.empty"
+fi
 install -m644 "$repo/installer/calamares-preview/Dockerfile" "$context/Dockerfile"
 install -m644 "$repo/installer/calamares-preview/probe.py" "$context/probe.py"
-install -m644 "$repo/branding/logo.svg" "$context/config/branding/lunara-preview/lunara.svg"
+install -m644 "$repo/branding/logo.svg" "$context/config/branding/$branding/lunara.svg"
 echo "[calamares-ui host] building the isolated Ubuntu image"
-timeout --kill-after=10s 8m docker build --pull --tag "$image" "$context"
+timeout --kill-after=10s 8m docker build --pull --tag "$image" --build-arg "PROFILE=$profile" "$context"
 echo "[calamares-ui host] starting offline fixture container (110s limit)"
 timeout --signal=TERM --kill-after=5s 110s docker run --init --rm --name "$container" --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m \

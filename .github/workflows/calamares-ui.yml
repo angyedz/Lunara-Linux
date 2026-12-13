@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/calamares-ui.yml'
       - 'installer/calamares-preview/**'
+      - 'installer/calamares-write/**'
       - 'tests/test_calamares_preview.py'
 
 permissions:
@@ -37,5 +38,28 @@ jobs:
         with:
           name: calamares-ui-diagnostics
           path: out/calamares-preview.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  native-prewrite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_calamares_preview.py
+      - name: Load the real native profile in diskless Resolute Calamares
+        run: |
+          set -o pipefail
+          mkdir -p out
+          bash installer/calamares-preview/run.sh prewrite 2>&1 | tee out/calamares-prewrite.log
+          grep -F 'LUNARA_CALAMARES_PREWRITE_OK: native profile loaded and mapped; no jobs executed' out/calamares-prewrite.log
+      - name: Preserve native pre-write diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calamares-prewrite-diagnostics
+          path: out/calamares-prewrite.log
           if-no-files-found: warn
           retention-days: 7

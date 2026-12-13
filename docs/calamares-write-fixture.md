@@ -78,7 +78,7 @@ the native Users module's username and autologin selections, reruns the
 read-only gate after the final confirmation, and requires an exact
 16 GiB admission for `/dev/vda`. Even a valid report results in a deliberate
 refusal: **no partition, mount, unpack, accounts or bootloader job is
-enqueued**. There is no launcher or ISO profile for these candidate files.
+enqueued**. There is no writable ISO profile for these candidate files.
 
 The candidate also supplies configuration for future native `unpackfs`,
 `initramfs` and `bootloader` jobs. Before enabling their sequence, validate
@@ -97,3 +97,20 @@ The configuration uses Calamares' native
 and [Python job interface](https://github.com/calamares/calamares/blob/v3.3.14/src/modules/dummypython/main.py).
 A passing configuration or job-contract test does not verify actual disk
 writes or boot from the installed disk.
+
+### Run the actual profile without a disk
+
+On a Linux host with Docker, use the diskless fixture launcher:
+
+```sh
+bash installer/calamares-preview/run.sh prewrite
+```
+
+It builds the real Ubuntu 26.04 Calamares package, then starts the native
+pre-write config inside a read-only container with no network, no block
+devices and all capabilities dropped. It passes only if the distinct
+pre-write window is mapped, Calamares loaded Welcome, Partition, Users and
+Summary, and its normal module loader initialized the complete sequence.
+This verifies that the profile loads; it never drives the Install button,
+executes a job, writes a disk, or starts an installed system. CI runs this
+as a separate job alongside the original welcome-only fixture.
