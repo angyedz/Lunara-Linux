@@ -1,0 +1,5 @@
+[SddmGreeterTheme]
+Name=Lunara Disposable VM
+Description=Local password entry for a disposable installed-system test
+MainScript=Main.qml
+QtVersion=6

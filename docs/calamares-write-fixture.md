@@ -61,3 +61,39 @@ It archives only the report and diagnostics, never the test ISO. The
 ordinary base and desktop profiles do not include this path. This test
 does not invoke Calamares, create partitions, write the disk, or verify
 that an installed system can reboot.
+
+## Candidate native Calamares profile (execution still blocked)
+
+The `installer/calamares-write/config/` tree now contains a separate
+native-view fixture candidate: Welcome, Partition, Users and Summary.
+Calamares settings use `prompt-install: true`, no preselected partition
+action, no manual partitioning, GPT/ext4, no swap/encryption, and no
+network requirement. The regular fixture account is `lunara-install`;
+the disposable, networkless test's dummy password is `lunaraci2026`,
+to be entered manually through the normal Users form later. Never use
+that password on a physical or connected system.
+
+The only current execution job is `lunara-fixture-prewrite`. It validates
+the native Users module's username and autologin selections, reruns the
+read-only gate after the final confirmation, and requires an exact
+16 GiB admission for `/dev/vda`. Even a valid report results in a deliberate
+refusal: **no partition, mount, unpack, accounts or bootloader job is
+enqueued**. There is no launcher or ISO profile for these candidate files.
+
+The candidate also supplies configuration for future native `unpackfs`,
+`initramfs` and `bootloader` jobs. Before enabling their sequence, validate
+the installed Ubuntu Calamares module descriptors and exact disk selection;
+then, after native partition/mount and before unpacking, attest that the
+mounted root and ESP belong only to the fixture disk. A later custom
+finalization job must use Calamares' verified `rootMountPoint` after the
+bootloader and before unmount: install the installed-only greeter/probe
+hooks there (not in the live root), pass the installed test kernel token,
+verify installed artifacts, and keep normal SDDM login. Only after native
+installation and unmount finish may the write fixture emit a success
+marker; none is emitted by this candidate.
+
+The configuration uses Calamares' native
+[show/exec ordering](https://github.com/calamares/calamares/blob/v3.3.14/settings.conf)
+and [Python job interface](https://github.com/calamares/calamares/blob/v3.3.14/src/modules/dummypython/main.py).
+A passing configuration or job-contract test does not verify actual disk
+writes or boot from the installed disk.

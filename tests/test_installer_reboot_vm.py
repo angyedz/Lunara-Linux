@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 
 SCRIPT = Path(__file__).resolve().with_name("installer-reboot-vm.py")
@@ -54,9 +54,25 @@ else:
     assert variables.read_text() == 'mutated UEFI settings'
     with disk.open('rb') as handle:
         assert handle.read(4) == b'test'
-    if os.environ.get('LUNARA_FAKE_INSTALL') == 'installed-failed':
+    scenario = os.environ.get('LUNARA_FAKE_INSTALL', 'success')
+    if scenario == 'installed-failed':
         print('LUNARA_INSTALLED_BOOT_FAILED')
+    elif scenario == 'premature-success':
+        print('LUNARA_INSTALLED_BOOT_OK')
     else:
+        import time
+        endpoint = args[args.index('-qmp') + 1]
+        assert endpoint.startswith('unix:')
+        qmp = Path(endpoint.removeprefix('unix:').split(',')[0])
+        sent = qmp.with_suffix('.sent')
+        print('LUNARA_INSTALLED_', end='', flush=True)
+        print('GREETER_READY', flush=True)
+        limit = time.monotonic() + 5
+        while not sent.exists() and time.monotonic() < limit:
+            time.sleep(.025)
+        assert sent.read_text() == 'login sent'
+        if scenario == 'duplicate-ready':
+            print('LUNARA_INSTALLED_GREETER_READY')
         print('LUNARA_INSTALLED_BOOT_OK')
 """
 
@@ -80,7 +96,12 @@ class InstallerRebootHarnessTests(unittest.TestCase):
         disk = Path("/fixture/install.raw")
         variables = Path("/fixture/vars.fd")
         first = VM.vm_command(disk, variables, iso_fd=7)
-        second = VM.vm_command(disk, variables)
+        qmp = Path("/fixture/greeter.sock")
+        second = VM.vm_command(disk, variables, greeter_qmp=qmp)
+        with self.assertRaisesRegex(ValueError, "must not have"):
+            VM.vm_command(disk, variables, iso_fd=7, greeter_qmp=qmp)
+        self.assertNotIn("-qmp", first)
+        self.assertEqual(second[second.index("-qmp") + 1], "unix:/fixture/greeter.sock,server=on,wait=off")
 
         def nodes(args):
             return [json.loads(args[i + 1]) for i, flag in enumerate(args) if flag == "-blockdev"]
@@ -163,11 +184,15 @@ class InstallerRebootHarnessTests(unittest.TestCase):
         iso.write_bytes(b"iso fixture bytes")
         variables = self.directory / "vars-template.fd"
         variables.write_text("vars template")
-        for scenario in ("success", "blank", "refused", "installed-failed"):
+        def signal_login(endpoint, _deadline):
+            endpoint.with_suffix(".sent").write_text("login sent")
+
+        for scenario in ("success", "blank", "refused", "installed-failed", "premature-success", "duplicate-ready"):
             with self.subTest(scenario=scenario):
                 output = self.directory / scenario
                 with patch.dict(os.environ, {"PATH": path, "LUNARA_FAKE_INSTALL": scenario}), \
                         patch.object(VM, "VARS", variables), patch.object(VM.os, "geteuid", return_value=1000), \
+                        patch.object(VM, "submit_fixture_login", side_effect=signal_login) as submit, \
                         patch.object(sys, "argv", [str(SCRIPT), str(iso), str(output)]):
                     if scenario == "success":
                         VM.main()
@@ -175,17 +200,87 @@ class InstallerRebootHarnessTests(unittest.TestCase):
                         with self.assertRaises(SystemExit) as error, patch("sys.stderr"):
                             VM.main()
                         self.assertEqual(error.exception.code, 1)
+                self.assertEqual(submit.call_count, int(scenario in ("success", "duplicate-ready")))
                 self.assertEqual(variables.read_text(), "vars template")
                 self.assertEqual(iso.read_bytes(), b"iso fixture bytes")
                 self.assertTrue((output / "installer-live-serial.log").is_file())
                 if scenario == "success":
                     report = json.loads((output / VM.REPORT).read_text())
                     self.assertIs(report["installed_boot_has_iso"], False)
+                    self.assertEqual(report["installed_greeter_marker"], VM.GREETER_READY)
+                    self.assertEqual(report["installed_login_input"], "fixture-password-over-private-qmp")
                     self.assertTrue((output / "installer-installed-serial.log").is_file())
                 else:
                     self.assertFalse((output / VM.REPORT).exists())
                     self.assertEqual((output / "installer-installed-serial.log").exists(),
-                                     scenario == "installed-failed")
+                                     scenario in ("installed-failed", "premature-success", "duplicate-ready"))
+
+    def test_qmp_uses_only_fixture_keys_and_no_shell_or_control_commands(self):
+        channel = MagicMock()
+        channel.__enter__.return_value = channel
+        responses = [{"QMP": {}}, {"event": "RESUME"}, {"id": 1, "return": {}},
+                     {"id": 2, "return": {"running": True}}]
+        responses.extend({"id": i, "return": {}}
+                         for i in range(3, 4 + len(VM.FIXTURE_PASSWORD)))
+        fragments = json.dumps(responses[0]).encode("ascii") + b"\n"
+        channel.recv.side_effect = [fragments[:5], fragments[5:]] + [
+            json.dumps(reply).encode("ascii") + b"\n" for reply in responses[1:]]
+        qmp = self.directory / "mock.sock"
+        with patch.object(VM.socket, "socket", return_value=channel), patch.object(VM.time, "sleep"):
+            VM.submit_fixture_login(qmp, VM.time.monotonic() + 5)
+        channel.connect.assert_called_once_with(str(qmp))
+        calls = [json.loads(args.args[0]) for args in channel.sendall.call_args_list]
+        self.assertEqual([item["execute"] for item in calls], [
+            "qmp_capabilities", "query-status", *(["send-key"] * (len(VM.FIXTURE_PASSWORD) + 1)),
+        ])
+        self.assertEqual([item["arguments"]["keys"][0]["data"] for item in calls[2:]],
+                         [*VM.FIXTURE_PASSWORD, "ret"])
+
+    def test_qmp_refuses_to_type_at_wrong_greeting_or_stopped_guest(self):
+        replies = (
+            ([{"not-qmp": {}}], "missing greeter"),
+            ([{"QMP": {}}, {"id": 9, "return": {}}], "mismatched qmp_capabilities"),
+            ([{"QMP": {}}, {"id": 1, "return": {}}, {"id": 2, "return": {"running": False}}],
+             "stopped greeter"),
+        )
+        for messages, regex in replies:
+            channel = MagicMock()
+            channel.__enter__.return_value = channel
+            channel.recv.side_effect = [
+                json.dumps(reply).encode("ascii") + b"\r\n" for reply in messages]
+            with self.subTest(regex=regex), patch.object(VM.socket, "socket", return_value=channel), \
+                    self.assertRaisesRegex(RuntimeError, regex):
+                VM.submit_fixture_login(self.directory / "mock.sock", VM.time.monotonic() + 5)
+            self.assertNotIn("send-key", [json.loads(args.args[0])["execute"]
+                                          for args in channel.sendall.call_args_list])
+
+    def test_qmp_deadline_and_frame_size_bound_unterminated_data(self):
+        channel = MagicMock()
+        with self.assertRaisesRegex(TimeoutError, "timed out driving"):
+            VM.QMP(channel, VM.time.monotonic() - 0.1).read()
+        channel.recv.assert_not_called()
+        channel.recv.return_value = b"x" * 4096
+        with self.assertRaisesRegex(RuntimeError, "exceeded size limit"):
+            VM.QMP(channel, VM.time.monotonic() + 5).read()
+        self.assertEqual(channel.recv.call_count, VM.QMP_FRAME_LIMIT // 4096 + 1)
+
+    def test_only_exact_marker_can_submit_and_failure_wins_before_input(self):
+        qmp = self.directory / "mock.sock"
+        deadline = VM.time.monotonic() + 5
+        line = VM.GREETER_READY.encode("ascii")
+        with patch.object(VM, "submit_fixture_login") as submit:
+            matcher = VM.GreeterHandshake(qmp, deadline)
+            matcher.feed(b"quoted " + line + b"\n")
+            matcher.feed(line[:12])
+            submit.assert_not_called()
+            matcher.feed(line[12:] + b"\r\n")
+            submit.assert_called_once_with(qmp, deadline)
+            with self.assertRaisesRegex(RuntimeError, "duplicate"):
+                matcher.feed(line + b"\n")
+            matcher = VM.GreeterHandshake(qmp, deadline)
+            with self.assertRaisesRegex(RuntimeError, "refusal or failure"):
+                matcher.feed(line + b"\n" + VM.REFUSALS[-1].encode("ascii") + b": rejected\n")
+            self.assertEqual(submit.call_count, 1)
 
     def test_ordinary_boot_with_marker_but_no_explicit_test_menu_fails(self):
         cmd = [sys.executable, "-c", f"print({VM.LIVE_OK!r})"]

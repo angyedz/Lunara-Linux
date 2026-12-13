@@ -1,0 +1,6 @@
+{
+  "type": "job",
+  "name": "lunara-fixture-prewrite",
+  "interface": "python",
+  "script": "main.py"
+}

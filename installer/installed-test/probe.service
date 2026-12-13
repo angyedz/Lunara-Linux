@@ -1,0 +1,16 @@
+[Unit]
+Description=Lunara disposable installed disk KDE acceptance
+ConditionKernelCommandLine=lunara.installer=installed-test
+After=sddm.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=350
+ExecStart=/usr/bin/python3 /usr/lib/lunara/installed-test/greeter-ready.py --disposable-installed-test
+ExecStart=/usr/bin/python3 /usr/lib/lunara/installed-test/check.py --disposable-installed-test
+ExecStart=/usr/bin/systemctl --no-block poweroff
+StandardOutput=journal+console
+StandardError=inherit
+
+[Install]
+WantedBy=graphical.target

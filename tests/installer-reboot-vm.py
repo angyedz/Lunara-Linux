@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import selectors
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -20,6 +21,13 @@ VARS = Path("/usr/share/OVMF/OVMF_VARS_4M.fd")
 MENU = b"Lunara installer write test"
 LIVE_OK = "LUNARA_INSTALL_TEST_WRITTEN"
 INSTALLED_OK = "LUNARA_INSTALLED_BOOT_OK"
+GREETER_READY = "LUNARA_INSTALLED_GREETER_READY"
+# Disposable fixture only. Do not accept arguments or read real credentials.
+FIXTURE_PASSWORD = "lunaraci2026"
+QMP_TIMEOUT = 15
+QMP_FRAME_LIMIT = 65536
+KEY_HOLD_MS = 70
+KEY_GAP = 0.12
 REFUSALS = ("LUNARA_INSTALL_TEST_REFUSED", "LUNARA_INSTALL_TEST_FAILED",
             "LUNARA_INSTALLED_BOOT_FAILED")
 SERIAL_LIMIT = 8 * 1024**2
@@ -37,7 +45,9 @@ def raw_node(name, path, read_only=False):
     })
 
 
-def vm_command(disk, variables, *, iso_fd=None):
+def vm_command(disk, variables, *, iso_fd=None, greeter_qmp=None):
+    if iso_fd is not None and greeter_qmp is not None:
+        raise ValueError("the live installer must not have a greeter QMP socket")
     command = [
         "qemu-system-x86_64", "-machine", "pc", "-accel", "tcg", "-m", "3072", "-smp", "2",
         "-no-user-config", "-nodefaults", "-nic", "none", "-display", "none",
@@ -57,6 +67,8 @@ def vm_command(disk, variables, *, iso_fd=None):
             "-blockdev", raw_node("livemedia", "/dev/fdset/1", read_only=True),
             "-device", "ide-cd,drive=livemedia,bootindex=1",
         ]
+    if greeter_qmp is not None:
+        command += ["-qmp", f"unix:{greeter_qmp},server=on,wait=off"]
     return command
 
 
@@ -106,8 +118,108 @@ def require_marker(serial, *, live):
         raise RuntimeError(f"expected exactly one standalone {expected} marker from this boot")
 
 
-def boot(command, logfile, *, live, timeout, pass_fds=()):
+class QMP:
+    def __init__(self, channel, deadline):
+        self.channel = channel
+        self.deadline = deadline
+        self.pending = bytearray()
+        self.id = 0
+
+    def remaining(self):
+        delay = self.deadline - time.monotonic()
+        if delay <= 0:
+            raise TimeoutError("timed out driving the disposable SDDM greeter")
+        return delay
+
+    def read(self):
+        while b"\n" not in self.pending:
+            self.channel.settimeout(self.remaining())
+            block = self.channel.recv(4096)
+            if not block:
+                raise RuntimeError("greeter QMP disconnected")
+            self.pending.extend(block)
+            if len(self.pending) > QMP_FRAME_LIMIT:
+                raise RuntimeError("greeter QMP response exceeded size limit")
+        raw, _, self.pending = self.pending.partition(b"\n")
+        response = json.loads(raw)
+        if not isinstance(response, dict):
+            raise RuntimeError("invalid greeter QMP response")
+        return response
+
+    def invoke(self, name, arguments=None):
+        self.id += 1
+        query = {"execute": name, "id": self.id}
+        if arguments is not None:
+            query["arguments"] = arguments
+        self.channel.settimeout(self.remaining())
+        self.channel.sendall(json.dumps(query).encode("ascii") + b"\n")
+        for _ in range(32):
+            reply = self.read()
+            if "event" in reply:
+                continue
+            if reply.get("id") != self.id or "error" in reply or "return" not in reply:
+                raise RuntimeError(f"greeter QMP rejected or mismatched {name}")
+            return reply["return"]
+        raise RuntimeError("too many asynchronous greeter QMP messages")
+
+
+def submit_fixture_login(qmp_path, boot_deadline):
+    deadline = min(boot_deadline, time.monotonic() + QMP_TIMEOUT)
+    with socket.socket(socket.AF_UNIX) as channel:
+        qmp = QMP(channel, deadline)
+        channel.settimeout(qmp.remaining())
+        channel.connect(str(qmp_path))
+        if not isinstance(qmp.read().get("QMP"), dict):
+            raise RuntimeError("missing greeter QMP greeting")
+        qmp.invoke("qmp_capabilities")
+        status = qmp.invoke("query-status")
+        if not isinstance(status, dict) or status.get("running") is not True:
+            raise RuntimeError("cannot type into a stopped greeter")
+        for key in (*FIXTURE_PASSWORD, "ret"):
+            # No credentials on serial, arguments, or log output. The guest
+            # READY marker promises the sole fixture account is preselected and
+            # its ordinary password field has focus.
+            qmp.invoke("send-key", {
+                "keys": [{"type": "qcode", "data": key}], "hold-time": KEY_HOLD_MS,
+            })
+            if key != "ret":
+                time.sleep(min(KEY_GAP, qmp.remaining()))
+
+
+class GreeterHandshake:
+    """Recognize exact serial lines, including a marker split across reads."""
+
+    def __init__(self, path, deadline):
+        self.path = path
+        self.deadline = deadline
+        self.pending = b""
+        self.submitted = False
+
+    def feed(self, data):
+        lines = (self.pending + data).split(b"\n")
+        self.pending = lines.pop()
+        tokens = [line.strip() for line in lines]
+        if any(token.encode("ascii") in line for token in REFUSALS for line in tokens):
+            raise RuntimeError("guest reported installer refusal or failure")
+        if LIVE_OK.encode("ascii") in tokens:
+            raise RuntimeError("live installer marker appeared on the disk-only boot")
+        ready = tokens.count(GREETER_READY.encode("ascii"))
+        accepted = INSTALLED_OK.encode("ascii") in tokens
+        if accepted and not self.submitted:
+            raise RuntimeError("installed acceptance arrived before explicit greeter input")
+        if not ready:
+            return
+        if ready != 1 or self.submitted:
+            raise RuntimeError("duplicate installed greeter readiness")
+        submit_fixture_login(self.path, self.deadline)
+        self.submitted = True
+
+
+def boot(command, logfile, *, live, timeout, pass_fds=(), greeter_qmp=None):
+    if live and greeter_qmp is not None:
+        raise ValueError("cannot send greeter input in the live installer")
     deadline = time.monotonic() + timeout
+    greeter = GreeterHandshake(greeter_qmp, deadline) if greeter_qmp is not None else None
     menu_selected = not live
     tail = b""
     length = 0
@@ -141,6 +253,8 @@ def boot(command, logfile, *, live, timeout, pass_fds=()):
                             process.stdin.flush()
                             menu_selected = True
                         tail = menu_data[-(len(MENU) - 1):]
+                    if greeter is not None:
+                        greeter.feed(data)
             if process.wait(timeout=max(0.1, deadline - time.monotonic())) != 0:
                 raise RuntimeError(f"{logfile.name}: QEMU exited unsuccessfully")
         finally:
@@ -152,6 +266,8 @@ def boot(command, logfile, *, live, timeout, pass_fds=()):
                 process.stdin.close()
     if not menu_selected:
         raise RuntimeError("test-only installer GRUB entry never appeared")
+    if greeter is not None and not greeter.submitted:
+        raise RuntimeError("no explicit installed SDDM greeter input was submitted")
     require_marker(logfile.read_text(encoding="utf-8", errors="replace"), live=live)
 
 
@@ -174,7 +290,9 @@ def run(iso, output):
              timeout=INSTALL_TIMEOUT, pass_fds=(media,))
         check_written_disk(disk, reference)
         print(f"Booting written disk without the ISO; serial log: {installed_log}", flush=True)
-        boot(vm_command(disk, variables), installed_log, live=False, timeout=BOOT_TIMEOUT)
+        qmp = root / "greeter.sock"
+        boot(vm_command(disk, variables, greeter_qmp=qmp), installed_log, live=False,
+             timeout=BOOT_TIMEOUT, greeter_qmp=qmp)
         check_written_disk(disk, reference)
 
     report = {
@@ -185,6 +303,8 @@ def run(iso, output):
         "live_marker": LIVE_OK,
         "installed_marker": INSTALLED_OK,
         "installed_boot_has_iso": False,
+        "installed_greeter_marker": GREETER_READY,
+        "installed_login_input": "fixture-password-over-private-qmp",
     }
     (output / REPORT).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print("Development-only fixture installed to a disposable disk and booted without the ISO.")
