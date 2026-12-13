@@ -17,7 +17,9 @@ IDENTITY = ("schema", "profile", "architecture", "accel", "vm_memory_mib", "vm_c
 
 def memory_from_serial(serial):
     records = re.findall(
-        rb"^LUNARA_PREVIEW_MEMORY total_kib=([0-9]{1,9}) available_kib=([0-9]{1,9})\r?$",
+        # systemd's journal+console forwards script stdout with a kernel timestamp and syslog prefix.
+        rb"^(?:\[ *[0-9]{1,9}\.[0-9]{6}\] report-desktop-ready\[[0-9]{1,10}\]: )?"
+        rb"LUNARA_PREVIEW_MEMORY total_kib=([0-9]{1,9}) available_kib=([0-9]{1,9})\r?$",
         serial, re.MULTILINE,
     )
     if len(records) != 1:

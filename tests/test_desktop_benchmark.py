@@ -25,6 +25,15 @@ class DesktopBenchmarkTests(unittest.TestCase):
         self.assertEqual(metrics["desktop_ready_ms"], 93000)
         self.assertEqual(metrics["iso_bytes"], 8)
 
+    def test_reads_real_journal_console_format(self):
+        record = (b"[  395.252723] report-desktop-ready[2121]: "
+                  b"LUNARA_PREVIEW_MEMORY total_kib=4004520 available_kib=3129832\r\n")
+        self.assertEqual(benchmark.memory_from_serial(b"boot log\r\n" + record),
+                         (4004520, 874688))
+        for serial in (record + MEMORY, record.replace(b"report-desktop-ready", b"unrelated")):
+            with self.subTest(serial=serial), self.assertRaises(ValueError):
+                benchmark.memory_from_serial(serial)
+
     def test_requires_exact_single_plausible_measurement(self):
         for serial in (b"", MEMORY * 2, b"wrong " + MEMORY,
                        b"LUNARA_PREVIEW_MEMORY total_kib=4096 available_kib=9000\n"):
