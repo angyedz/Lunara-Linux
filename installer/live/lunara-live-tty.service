@@ -7,12 +7,21 @@ After=systemd-user-sessions.service plymouth-quit-wait.service
 Before=getty.target
 
 [Service]
-Type=idle
-ExecStart=/sbin/agetty --autologin lunara --noclear tty1 linux
+Type=exec
+User=lunara
+Environment=HOME=/home/lunara
+Environment=TERM=linux
+WorkingDirectory=/home/lunara
+ExecStart=/usr/lib/lunara/live-tty-shell
 Restart=always
 RestartSec=1s
-StandardInput=tty
+RestartPreventExitStatus=64
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+StandardInput=tty-force
 StandardOutput=tty
+StandardError=tty
 TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes

@@ -32,7 +32,9 @@ jobs:
           lpkg --version
           # Both entry points use the installed lpkg, not the source copy.
           sudo lpkg update
-          sudo lpkg install -y hello
+          script -qec 'sudo -n env TERM=xterm NO_COLOR=1 lpkg install -y hello' /tmp/lpkg-hello-terminal.log </dev/null
+          grep -F ':: Package changes' /tmp/lpkg-hello-terminal.log
+          grep -F ':: Transaction complete' /tmp/lpkg-hello-terminal.log
           dpkg-query -W -f='${db:Status-Status}\n' hello | grep -Fx installed
           fixture=$(mktemp -d)
           mkdir -p "$fixture/root/DEBIAN" "$fixture/root/usr/share/lunara-local-deb-ci"
@@ -41,7 +43,9 @@ jobs:
             'Description: Harmless CI fixture for the local DEB entry point' > "$fixture/root/DEBIAN/control"
           printf 'installed via lpkg\n' > "$fixture/root/usr/share/lunara-local-deb-ci/marker"
           dpkg-deb --root-owner-group --build "$fixture/root" "$fixture/local.deb"
-          ( cd "$fixture"; sudo lpkg install -y ./local.deb )
+          ( cd "$fixture"; script -qec 'sudo -n env TERM=xterm NO_COLOR=1 lpkg install -y ./local.deb' /tmp/lpkg-local-terminal.log </dev/null )
+          grep -F ':: Package changes' /tmp/lpkg-local-terminal.log
+          grep -F ':: Transaction complete' /tmp/lpkg-local-terminal.log
           dpkg-query -W -f='${db:Status-Status}\n' lunara-local-deb-ci | grep -Fx installed
           grep -Fx 'installed via lpkg' /usr/share/lunara-local-deb-ci/marker
           dpkg-query -S /usr/share/applications/org.lunara.Welcome.desktop | grep -Fx 'lunara-lpkg: /usr/share/applications/org.lunara.Welcome.desktop'

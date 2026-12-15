@@ -14,12 +14,13 @@ IMAGE = "filesystem.squashfs"
 VOLATILE = {"dev", "proc", "run", "sys", "tmp", "var/tmp"}
 LIVE_UNITS = {
     "lunara-smoke.service", "lunara-desktop-ready.service",
-    "lunara-installer-preflight.service",
+    "lunara-installer-preflight.service", "lunara-live-tty.service",
 }
 LIVE_FILES = {
     "etc/sddm.conf", "etc/sddm.conf.d/99-lunara-preview.conf",
     "etc/systemd/system/sddm.service.d/99-lunara-preview.conf",
     "etc/xdg/autostart/lunara-desktop-ready.desktop",
+    "etc/profile.d/lunara-live-tty.sh", "usr/lib/lunara/live-tty-shell",
     "usr/lib/lunara/smoke-check", "usr/lib/lunara/prepare-ci-session",
     "usr/lib/lunara/desktop-session-ready", "usr/lib/lunara/report-desktop-ready",
     "usr/lib/lunara/verify-x11", "usr/lib/lunara/installer-preflight.py",

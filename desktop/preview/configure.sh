@@ -62,7 +62,7 @@ install -Dm755 "$live/lunara-install-plan" "$root/usr/bin/lunara-install-plan"
 install -Dm755 "$live/start-setup-preview.sh" "$root/usr/lib/lunara/start-setup-preview"
 install -Dm644 "$live/start-setup-preview.desktop" "$root/etc/xdg/autostart/lunara-setup-preview.desktop"
 install -Dm644 "$live/lunara-live-tty.service" "$root/etc/systemd/system/lunara-live-tty.service"
-install -Dm644 "$live/tty-greeting.sh" "$root/etc/profile.d/lunara-live-tty.sh"
+install -Dm755 "$live/tty-shell.sh" "$root/usr/lib/lunara/live-tty-shell"
 # This is a show-only Calamares profile, separate from the VM-only write fixture.
 calamares="$root/usr/share/lunara/calamares-live"
 test -x "$root/usr/bin/calamares"

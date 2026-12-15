@@ -11,7 +11,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from PIL import Image
+try:
+    from PIL import Image
+except ModuleNotFoundError as error:
+    if error.name != "PIL":
+        raise
+    raise unittest.SkipTest("Pillow is installed by the Desktop QEMU job") from error
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
