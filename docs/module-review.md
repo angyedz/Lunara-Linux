@@ -14,7 +14,7 @@ formats used by Lunara's fixtures and builder. A hash identifies the bytes seen;
 identify or authenticate their author.
 
 The source is always reported as **local file** and signature status is
-**not verified**. A GitHub catalog entry, file name, or successful report
+**not verified**. A file name or successful report
 does not authenticate a publisher or enroll an OTA module. This is a
 metadata and integrity check, not a code safety audit, real-time systemd
 inspection, or proof of isolation. In particular, check the installed units

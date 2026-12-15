@@ -550,11 +550,6 @@ def main():
     review = sub.add_parser("review", help="inspect a local bundle without trusting or installing it")
     review.add_argument("bundle", type=Path)
     review.add_argument("--json", action="store_true", help="emit a versioned JSON report")
-    catalog = sub.add_parser("catalog", help="discover projects in a local module catalog")
-    catalog.add_argument("id", nargs="?", help="optional exact project ID")
-    catalog.add_argument("--channel", choices=("official", "community"))
-    catalog.add_argument("--file", type=Path, help="read a separate local catalog JSON file")
-    catalog.add_argument("--json", action="store_true", help="emit a versioned JSON report")
     diagnostics = sub.add_parser("doctor", help="inspect current boot policy and local module metadata")
     diagnostics.add_argument("id", nargs="?", help="optional installed module ID")
     diagnostics.add_argument("--json", action="store_true", help="output a versioned JSON report")
@@ -584,10 +579,6 @@ def main():
     if args.action == "review":
         sys.modules.setdefault("runtime", sys.modules[__name__])
         from module_review import show
-        show(args)
-        return
-    if args.action == "catalog":
-        from module_catalog import show
         show(args)
         return
     store = Store()
