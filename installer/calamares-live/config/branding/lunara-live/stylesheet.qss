@@ -24,13 +24,6 @@ QComboBox#languageWidget {
 QComboBox#languageWidget:focus {
     border: 2px solid #adbaff;
 }
-QComboBox#languageWidget::drop-down {
-    width: 23px;
-    border: none;
-    background-color: #303b58;
-    border-top-right-radius: 6px;
-    border-bottom-right-radius: 6px;
-}
 QComboBox#languageWidget QAbstractItemView {
     background-color: #222838;
     color: #eef2ff;
@@ -42,4 +35,25 @@ QComboBox#languageWidget QAbstractItemView {
 QWidget#sidebarApp {
     background-color: #1a2030;
     color: #c4cde1;
+}
+
+/* The upstream success copy promises setup; this profile deliberately has no
+   execution phase. Leave the native accessible welcome and About intact. */
+QLabel#resultsExplanation {
+    qproperty-visible: false;
+    min-height: 0;
+    max-height: 0;
+}
+QWidget#sidebarApp QPushButton {
+    color: #eef2ff;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background-color: transparent;
+    padding: 3px 4px;
+}
+QWidget#sidebarApp QPushButton:hover {
+    background-color: #293246;
+}
+QWidget#sidebarApp QPushButton:focus {
+    border-color: #adbaff;
 }
