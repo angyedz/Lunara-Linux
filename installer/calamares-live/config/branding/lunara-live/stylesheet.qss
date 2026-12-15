@@ -1,0 +1,45 @@
+/* Lunara Penumbra for the standard Calamares widgets. No custom controls. */
+QWidget#mainApp, QWidget#WelcomePage {
+    background-color: #171b27;
+    color: #eef2ff;
+}
+QWidget#mainApp QLabel {
+    color: #eef2ff;
+}
+QLabel#mainText {
+    color: #eef2ff;
+    padding: 10px 24px;
+}
+QComboBox#languageWidget {
+    background-color: #222838;
+    color: #eef2ff;
+    selection-background-color: #adbaff;
+    selection-color: #191f35;
+    border: 1px solid #4b5c82;
+    border-radius: 7px;
+    min-height: 28px;
+    padding-left: 9px;
+    padding-right: 17px;
+}
+QComboBox#languageWidget:focus {
+    border: 2px solid #adbaff;
+}
+QComboBox#languageWidget::drop-down {
+    width: 23px;
+    border: none;
+    background-color: #303b58;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+QComboBox#languageWidget QAbstractItemView {
+    background-color: #222838;
+    color: #eef2ff;
+    selection-background-color: #adbaff;
+    selection-color: #191f35;
+    border: 1px solid #4b5c82;
+    outline: 0;
+}
+QWidget#sidebarApp {
+    background-color: #1a2030;
+    color: #c4cde1;
+}

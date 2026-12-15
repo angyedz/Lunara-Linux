@@ -63,11 +63,30 @@ install -Dm755 "$live/start-setup-preview.sh" "$root/usr/lib/lunara/start-setup-
 install -Dm644 "$live/start-setup-preview.desktop" "$root/etc/xdg/autostart/lunara-setup-preview.desktop"
 install -Dm644 "$live/lunara-live-tty.service" "$root/etc/systemd/system/lunara-live-tty.service"
 install -Dm644 "$live/tty-greeting.sh" "$root/etc/profile.d/lunara-live-tty.sh"
-install -Dm755 "$repo/build/installer-ui/lunara-installer-preview" "$root/usr/bin/lunara-installer-preview"
-deps=$(chroot "$root" ldd /usr/bin/lunara-installer-preview)
-if grep -q 'not found' <<< "$deps"; then
-    printf '%s\n' "$deps" >&2
+# This is a show-only Calamares profile, separate from the VM-only write fixture.
+calamares="$root/usr/share/lunara/calamares-live"
+test -x "$root/usr/bin/calamares"
+test -d "$root/usr/share/calamares/qml"
+mkdir -p "$calamares"
+source="$repo/installer/calamares-live/config"
+# Copy only regular profile assets; files in the ISO are root-owned and non-executable.
+test -d "$source"
+if find "$source" ! -type d ! -type f -print -quit | grep -q .; then
+    echo "Unexpected nonregular Calamares live profile asset" >&2
     exit 1
 fi
+while IFS= read -r -d '' asset; do
+    install -Dm644 "$asset" "$calamares/${asset#"$source/"}"
+done < <(find "$source" -type f -print0)
+ln -s /usr/share/calamares/qml "$calamares/qml"
+# Assert the shipped profile remains show-only before producing any ISO.
+python3 - "$calamares/settings.conf" <<'PYCFG'
+import json
+import sys
+with open(sys.argv[1], encoding="utf-8") as file:
+    cfg = json.load(file)
+if cfg.get("sequence") != [{"show": ["welcome"]}] or cfg.get("instances"):
+    raise SystemExit("Expected a show-only Calamares live profile with no module instances")
+PYCFG
 systemctl --root="$root" enable sddm.service lunara-desktop-ready.service lunara-live-tty.service
 systemctl --root="$root" set-default graphical.target

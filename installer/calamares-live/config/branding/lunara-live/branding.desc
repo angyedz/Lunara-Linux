@@ -1,0 +1,32 @@
+{
+  "componentName": "lunara-live",
+  "welcomeStyleCalamares": true,
+  "welcomeExpandingLogo": false,
+  "windowExpanding": "normal",
+  "windowSize": "880px,520px",
+  "windowPlacement": "center",
+  "sidebar": "widget",
+  "navigation": "none",
+  "slideshow": ["lunara.svg"],
+  "uploadServer": {"type": "none"},
+  "strings": {
+    "productName": "Lunara (read-only preview)",
+    "shortProductName": "Lunara",
+    "version": "Development preview",
+    "shortVersion": "preview",
+    "versionedName": "Lunara Linux (read-only preview)",
+    "shortVersionedName": "Lunara preview",
+    "bootloaderEntryName": "Lunara"
+  },
+  "images": {
+    "productIcon": "lunara.svg",
+    "productLogo": "lunara.svg",
+    "productBanner": "eclipse.svg"
+  },
+  "style": {
+    "SidebarBackground": "#1a2030",
+    "SidebarText": "#c4cde1",
+    "SidebarBackgroundCurrent": "#303b58",
+    "SidebarTextCurrent": "#eef2ff"
+  }
+}

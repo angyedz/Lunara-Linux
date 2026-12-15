@@ -1,12 +1,18 @@
 # Development installer frontends
 
-The desktop Live GRUB menu adds explicit graphical Setup Preview and TTY
-entries. The normal KDE Live default and safe mode are unchanged. The TTY
-entry is a normal unprivileged Lunara live shell, with
-`lunara-install-plan` opening the terminal planner by request. The GUI
-generates the same plan. Both currently plan only: no disk discovery,
-partition changes, copying or bootloader registration. These Live entry
-hooks are not added to the installed-system payload.
+The graphical installation engine is Calamares. The desktop Live GRUB
+menu offers a branded, show-only Calamares preview (`g`) and a TTY entry
+(`t`), without changing the normal KDE Live default or safe mode. The
+Calamares Live profile runs as the normal live user, has no execution phase,
+and is not the separately guarded installer fixture. The TTY entry is a
+normal unprivileged shell with `lunara-install-plan` available. Earlier Qt
+plan screens remain a development test frontend for the plan schema, not
+the graphical installer and not shipped in the Live image.
+
+The actual Calamares installation profile still needs tested native jobs
+behind the guarded VM-only contract. Do not copy that profile into a
+normal Live ISO or count the preview as installation. Neither Live hook is
+added to the installed-system payload.
 
 `installer/plan/plan.py --dry-run` prompts in a TTY, or accepts the same
 four explicit choices noninteractively. `--validate-plan` validates bounded

@@ -7,6 +7,7 @@ profile=${1:-welcome}
 case "$profile" in
     welcome) config="$repo/installer/calamares-preview/config"; branding=lunara-preview ;;
     prewrite) config="$repo/installer/calamares-write/config"; branding=lunara-prewrite ;;
+    live) config="$repo/installer/calamares-live/config"; branding=lunara-live ;;
     *) echo "Unknown diskless Calamares profile: $profile" >&2; exit 2 ;;
 esac
 context=$(mktemp -d)
@@ -33,7 +34,11 @@ install -m644 "$repo/branding/logo.svg" "$context/config/branding/$branding/luna
 echo "[calamares-ui host] building the isolated Ubuntu image"
 timeout --kill-after=10s 8m docker build --pull --tag "$image" --build-arg "PROFILE=$profile" "$context"
 echo "[calamares-ui host] starting offline fixture container (110s limit)"
-timeout --signal=TERM --kill-after=5s 110s docker run --init --rm --name "$container" --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+user=()
+if [[ "$profile" == live ]]; then
+    user=(--user 1000:1000)
+fi
+timeout --signal=TERM --kill-after=5s 110s docker run --init --rm --name "$container" "${user[@]}" --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m \
     --tmpfs /run:rw,noexec,nosuid,nodev,size=32m \
     --pids-limit 128 "$image"

@@ -1,4 +1,5 @@
-"""Verify packaged Calamares in the closed, diskless welcome/pre-write fixtures."""
+"""Verify packaged Calamares in the closed, diskless UI fixtures."""
+import base64
 from contextlib import ExitStack
 import json
 import os
@@ -14,6 +15,7 @@ import time
 CONFIG = Path("/opt/lunara-calamares")
 READY_LOG = "STARTUP: Window now visible and ProgressTreeView populated"
 TITLE = "Lunara (UI preview only) Installer"
+LIVE_TITLE = "Lunara (read-only preview) Installer"
 NATIVE_TITLE = "Lunara (Pre-write fixture only) Installer"
 NATIVE_VIEWS = ("welcome", "partition", "users", "summary")
 NATIVE_JOB = "lunara-fixture-prewrite"
@@ -38,6 +40,34 @@ def validate_preview(config):
             or branding.get("strings", {}).get("productName") != "Lunara (UI preview only)"):
         raise RuntimeError("UI fixture must have no installer navigation and must be clearly labeled")
 
+
+def validate_live(config):
+    settings = json.loads((config / "settings.conf").read_text())
+    welcome = json.loads((config / "modules/welcome.conf").read_text())
+    theme = config / "branding/lunara-live"
+    branding = json.loads((theme / "branding.desc").read_text())
+    if settings != {
+            "modules-search": ["local"], "sequence": [{"show": ["welcome"]}],
+            "branding": "lunara-live", "prompt-install": True, "dont-chroot": True,
+            "oem-setup": False, "disable-cancel": False,
+            "hide-back-and-next-during-exec": True, "quit-at-end": False}:
+        raise RuntimeError("live profile must be the native welcome view, with no jobs or instances")
+    if welcome != {
+            "showSupportUrl": False, "showKnownIssuesUrl": False,
+            "showReleaseNotesUrl": False, "showDonateUrl": False,
+            "requirements": {"check": [], "required": []}, "geoip": {"style": "none"}}:
+        raise RuntimeError("live profile must have no requirements, GeoIP or external URL actions")
+    if (branding.get("navigation") != "none" or branding.get("sidebar") != "widget"
+            or branding.get("welcomeStyleCalamares") is not True
+            or branding.get("uploadServer") != {"type": "none"}
+            or branding.get("strings", {}).get("productName") != "Lunara (read-only preview)"
+            or branding.get("slideshow") != ["lunara.svg"]
+            or branding.get("images") != {"productIcon": "lunara.svg",
+                                          "productLogo": "lunara.svg",
+                                          "productBanner": "eclipse.svg"}
+            or not all((theme / name).is_file()
+                       for name in ("lunara.svg", "eclipse.svg", "stylesheet.qss"))):
+        raise RuntimeError("live preview must be branded, attributed, offline and non-installable")
 
 def validate_native(config, jobs):
     settings = json.loads((config / "settings.conf").read_text())
@@ -151,19 +181,48 @@ def try_read(command, env):
     return result.stdout if result.returncode == 0 else None
 
 
-def verify_window(env, log, *, native=False):
+def live_module_loaded(log):
+    return ("STARTUP: failed modules are" not in log
+            and "STARTUP: loadModules for all modules done" in log
+            and bool(re.search(r"\b1 view steps? loaded\.", log))
+            and bool(re.search(r'ViewModule\s+"?welcome@welcome"?\s+loading complete\.', log)))
+
+
+def verify_window(env, log, *, native=False, live=False):
     tree = try_read(["/usr/bin/xwininfo", "-root", "-tree"], env)
-    wid = window_id(tree or "", NATIVE_TITLE if native else TITLE)
+    wid = window_id(tree or "", LIVE_TITLE if live else NATIVE_TITLE if native else TITLE)
     if wid is None:
         return False
     log_text = log.read_text(errors="replace")
-    if READY_LOG not in log_text or (native and not native_modules_loaded(log_text)):
+    if (READY_LOG not in log_text or (native and not native_modules_loaded(log_text))
+            or (live and not live_module_loaded(log_text))):
         return False
     info = try_read(["/usr/bin/xwininfo", "-id", wid], env)
     return bool(info and "Map State: IsViewable" in info)
 
 
-def start_preview(work, *, native=False):
+def capture_live_window(env, directory):
+    wid = window_id(try_read(["/usr/bin/xwininfo", "-root", "-tree"], env) or "", LIVE_TITLE)
+    if wid is None:
+        raise RuntimeError("cannot capture the native live preview window")
+    xwd = directory / "preview.xwd"
+    png = directory / "preview.png"
+    time.sleep(0.35)
+    subprocess.run(["/usr/bin/xwd", "-silent", "-id", wid, "-out", str(xwd)],
+                   env=env, stdin=subprocess.DEVNULL, check=True, timeout=5)
+    subprocess.run(["/usr/bin/convert", str(xwd), str(png)],
+                   env=env, stdin=subprocess.DEVNULL, check=True, timeout=5)
+    data = png.read_bytes()
+    if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) > 1024 * 1024:
+        raise RuntimeError("native live capture was not a bounded PNG")
+    # Transfer the artifact over stdout rather than giving the container a host mount.
+    print("LUNARA_CALAMARES_PNG_BEGIN", flush=True)
+    for offset in range(0, len(data), 570):
+        print(base64.b64encode(data[offset:offset+570]).decode("ascii"), flush=True)
+    print("LUNARA_CALAMARES_PNG_END", flush=True)
+
+
+def start_preview(work, *, native=False, live=False):
     directory = Path(work)
     runtime_dir = directory / "runtime"
     runtime_dir.mkdir(mode=0o700)
@@ -178,6 +237,13 @@ def start_preview(work, *, native=False):
     try:
         with ExitStack() as stack:
             stage("starting isolated Xvfb")
+            if live:
+                # The unprivileged X server cannot create the standard socket
+                # directory automatically when /tmp is a fresh container tmpfs.
+                socket_dir = Path("/tmp/.X11-unix")
+                if not socket_dir.exists():
+                    socket_dir.mkdir(mode=0o1777)
+                    socket_dir.chmod(0o1777)
             if try_read(["/usr/bin/xauth", "-f", str(authority), "add", DISPLAY,
                          "MIT-MAGIC-COOKIE-1", secrets.token_hex(16)], env) is None:
                 raise RuntimeError("could not initialize local X11 authorization")
@@ -197,13 +263,15 @@ def start_preview(work, *, native=False):
                          "org.freedesktop.DBus.ListNames"]
             wait_ready("D-Bus", bus, lambda: try_read(bus_probe, env) is not None, 12)
 
-            mode = "native pre-write" if native else "welcome-only"
+            mode = "branded live preview" if live else "native pre-write" if native else "welcome-only"
             stage(f"starting Ubuntu Calamares with the Lunara {mode} config")
             app = start_child(stack, ["/usr/bin/calamares", "-D8", "--config", str(CONFIG)],
                               env, logs["Calamares"])
             wait_ready(f"Calamares {mode} window", app,
-                       lambda: verify_window(env, logs["Calamares"], native=native),
+                       lambda: verify_window(env, logs["Calamares"], native=native, live=live),
                        55 if native else 40)
+            if live:
+                capture_live_window(env, directory)
     finally:
         for name, log in logs.items():
             if log.is_file():
@@ -220,11 +288,16 @@ def main():
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
     mode = os.environ.get("LUNARA_CALAMARES_PROFILE", "welcome")
-    if mode not in ("welcome", "prewrite"):
+    if mode not in ("welcome", "prewrite", "live"):
         raise RuntimeError("unknown diskless Calamares profile")
     native = mode == "prewrite"
+    live = mode == "live"
     stage("checking diskless configuration and absence of block devices")
-    if native:
+    if live:
+        if os.geteuid() == 0:
+            raise RuntimeError("branded live preview must run unprivileged")
+        validate_live(CONFIG)
+    elif native:
         validate_native(CONFIG, JOBS)
     else:
         validate_preview(CONFIG)
@@ -240,8 +313,10 @@ def main():
     stage(f"Ubuntu archive Calamares: {status}")
 
     with tempfile.TemporaryDirectory(prefix="lunara-calamares-ui-") as work:
-        start_preview(work, native=native)
-    if native:
+        start_preview(work, native=native, live=live)
+    if live:
+        print("LUNARA_CALAMARES_LIVE_OK: native read-only welcome mapped and captured", flush=True)
+    elif native:
         print("LUNARA_CALAMARES_PREWRITE_OK: native profile loaded and mapped; no jobs executed", flush=True)
     else:
         print("LUNARA_CALAMARES_UI_OK: welcome window mapped; no installation attempted", flush=True)

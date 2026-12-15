@@ -1,4 +1,4 @@
-name: Calamares welcome UI fixture
+name: Calamares native UI fixtures
 
 on:
   workflow_dispatch:
@@ -8,6 +8,7 @@ on:
       - '.github/workflows/calamares-ui.yml'
       - 'installer/calamares-preview/**'
       - 'installer/calamares-write/**'
+      - 'installer/calamares-live/**'
       - 'tests/test_calamares_preview.py'
 
 permissions:
@@ -61,5 +62,46 @@ jobs:
         with:
           name: calamares-prewrite-diagnostics
           path: out/calamares-prewrite.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  branded-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_calamares_preview.py
+      - name: Capture the real branded Calamares welcome on Ubuntu Resolute
+        run: |
+          set -o pipefail
+          mkdir -p out
+          bash installer/calamares-preview/run.sh live 2>&1 | tee out/calamares-live.log
+          grep -F 'LUNARA_CALAMARES_LIVE_OK: native read-only welcome mapped and captured' out/calamares-live.log
+          python3 - <<'PYTHON'
+          import base64
+          from pathlib import Path
+          lines = Path("out/calamares-live.log").read_text().splitlines()
+          begin = "LUNARA_CALAMARES_PNG_BEGIN"
+          end = "LUNARA_CALAMARES_PNG_END"
+          if lines.count(begin) != 1 or lines.count(end) != 1:
+              raise SystemExit("Expected one native capture")
+          payload = lines[lines.index(begin) + 1:lines.index(end)]
+          if not payload or sum(map(len, payload)) > 1_399_000:
+              raise SystemExit("Missing or oversized native capture")
+          png = base64.b64decode("".join(payload), validate=True)
+          if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) > 1024 * 1024:
+              raise SystemExit("Invalid native capture")
+          Path("out/calamares-live.png").write_bytes(png)
+          PYTHON
+      - name: Preserve native window and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calamares-live-native-preview
+          path: |
+            out/calamares-live.log
+            out/calamares-live.png
           if-no-files-found: warn
           retention-days: 7

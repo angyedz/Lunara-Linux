@@ -39,7 +39,7 @@ jobs:
       - name: Compile all Lunara applications against Ubuntu 26.04 Qt
         run: |
           mkdir -p build/settings build/task-manager build/update build/branding
-          docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 bash -ec 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev && for app in settings task-manager update; do cmake -S desktop/$app -B build/$app -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; cmake --build build/$app; done; cmake -S installer/ui -B build/installer-ui -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUNARA_PLAN_BACKEND=/usr/lib/lunara/installer-plan.py; cmake --build build/installer-ui'
+          docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 bash -ec 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev && for app in settings task-manager update; do cmake -S desktop/$app -B build/$app -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; cmake --build build/$app; done'
           rsvg-convert branding/wallpaper.svg -o build/branding/wallpaper.png
           bash scripts/build-cursors.sh
           python3 tests/verify-cursor-build.py build/branding/LunaraCursor
@@ -151,4 +151,43 @@ jobs:
             dist/preview/desktop.png
             dist/preview/settings.png
           if-no-files-found: ignore
+          retention-days: 7
+
+  setup-modes:
+    needs: preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [graphical, tty]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get -o APT::Update::Error-Mode=any update
+          sudo apt-get install -y --no-install-recommends ovmf qemu-system-x86 python3-pil tesseract-ocr tesseract-ocr-eng
+      - uses: actions/download-artifact@v4
+        with:
+          name: lunara-desktop-amd64
+          path: iso
+      - name: Verify the exact Live image before running either mode
+        run: |
+          python3 scripts/desktop-iso-manifest.py verify iso
+          ( cd iso && sha256sum --check SHA256SUMS )
+      - name: Boot the selected mode in a diskless offline UEFI VM
+        run: |
+          python3 -u tests/setup-modes-qemu.py iso/lunara-amd64.iso '${{ matrix.mode }}' mode-proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lunara-setup-${{ matrix.mode }}-qemu
+          path: |
+            mode-proof/*-qemu.png
+            mode-proof/last-screen.png
+            mode-proof/last-screen.txt
+            mode-proof/serial.log
+            mode-proof/qemu.log
+          if-no-files-found: warn
           retention-days: 7

@@ -1,8 +1,9 @@
 # Lunara Setup Preview
 
 A native Qt Quick guided front end for the same dry-run planner as the terminal
-flow. It is not a disk-writing installer. The development Desktop Live image
-can launch it on explicit selection; it is not part of the installed payload.
+flow. It is a standalone development tool, not the graphical installer.
+Lunara uses Calamares for the graphic installation path. This Qt test
+frontend is not shipped in the Live or installed image.
 It does not inspect disks, elevate, mount, partition, install, or launch Calamares.
 It records only a profile, system locale, keyboard layout and optional fixed
 fixture hint. Copying a plan is an explicit clipboard action; no plan is saved to a

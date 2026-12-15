@@ -55,6 +55,47 @@ class CalamaresPreviewTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "refuses all block devices"):
                 probe.inspect_isolation(Path("/dev"))
 
+class CalamaresLiveProfileTests(unittest.TestCase):
+    def setUp(self):
+        self.live = FIXTURE.parent / "calamares-live/config"
+        self.log = "\n".join((probe.READY_LOG, "STARTUP: loadModules for all modules done",
+                               "1 view steps loaded.", 'ViewModule "welcome@welcome" loading complete.'))
+
+    def test_exact_native_preview_has_no_storage_code_or_network_opt_in(self):
+        probe.validate_live(self.live)
+
+    def test_rejects_jobs_extra_module_geoip_and_unlabeled_branding(self):
+        for filename, key, value in (
+            ("settings.conf", "sequence", [{"show": ["welcome"]}, {"exec": ["partition"]}]),
+            ("settings.conf", "sequence", [{"show": ["welcome", "partition"]}]),
+            ("modules/welcome.conf", "geoip", {"style": "json", "url": "https://example.invalid"}),
+            ("branding/lunara-live/branding.desc", "navigation", "widget"),
+            ("branding/lunara-live/branding.desc", "uploadServer", {"type": "fiche"}),
+        ):
+            with self.subTest(key=key, value=value), tempfile.TemporaryDirectory() as work:
+                config = Path(work) / "config"
+                shutil.copytree(self.live, config)
+                path = config / filename
+                data = json.loads(path.read_text())
+                data[key] = value
+                path.write_text(json.dumps(data))
+                with self.assertRaises(RuntimeError):
+                    probe.validate_live(config)
+
+    def test_requires_exact_window_and_one_native_view_before_capture(self):
+        self.assertTrue(probe.live_module_loaded(self.log))
+        for log in ("", self.log.replace("1 view steps", "2 view steps"),
+                    self.log + "\nSTARTUP: failed modules are"):
+            self.assertFalse(probe.live_module_loaded(log))
+        with tempfile.TemporaryDirectory() as work:
+            log = Path(work) / "calamares.log"
+            log.write_text(self.log)
+            tree = f'   0xa92 "{probe.LIVE_TITLE}": ()'
+            with patch.object(probe, "try_read", side_effect=[tree, "Map State: IsViewable"]):
+                self.assertTrue(probe.verify_window({}, log, live=True))
+            with patch.object(probe, "try_read", return_value=f'   0xa92 "{probe.TITLE}": ()'):
+                self.assertFalse(probe.verify_window({}, log, live=True))
+
 
 class CalamaresStartupTests(unittest.TestCase):
     def test_child_exit_is_reported_without_waiting(self):

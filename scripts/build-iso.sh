@@ -19,7 +19,7 @@ destination=dist
 image=lunara-amd64.iso
 case "$profile" in
     base) packages=$(paste -sd, config/packages.list); grub_config=config/grub.cfg ;;
-    desktop) packages=$(cat config/packages.list config/desktop-packages.list | paste -sd,); grub_config=config/grub-desktop.cfg ;;
+    desktop) packages=$(cat config/packages.list config/desktop-packages.list config/live-setup-packages.list | paste -sd,); grub_config=config/grub-desktop.cfg ;;
     installer-preflight)
         packages=$(paste -sd, config/packages.list)
         grub_config=installer/preflight/grub.cfg
