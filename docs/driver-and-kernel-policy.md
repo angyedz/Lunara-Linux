@@ -76,3 +76,28 @@ separate recovery record only when the supplied facts support it. It never
 updates GRUB, marks packages for retention, or attests a boot. When designing
 the actual retention step, protect the known-good image and module packages
 from autoremove without freezing the kernel security update metapackages.
+
+## Two-kernel NVIDIA regression
+
+The schema-2 fixture extends the driver input (schema 1 is the original
+single-ABI diagnostic) with `fallback_kernel`, `userspace_release`, and
+`modules`. Each module record provides its `abi`, exact Ubuntu `package`,
+upstream `release`, `provider`, and `signature`. Feed the resolved default
+and fallback ABI from the kernel planner. Use the actual NVIDIA release
+carried by the proposed binaries, not the Debian package revision or just
+the driver series. [Ubuntu's troubleshooting guide](https://ubuntu.com/os/docs/latest/how-to/graphical-interface/gpu-drivers/troubleshoot-nvidia/#driver-library-version-mismatch-error)
+documents what happens when the in-kernel and user-space versions diverge.
+
+Require Ubuntu signed prebuilt modules for both selected ABIs and a full
+release match with the same resolved userspace on each. A missing, older
+point-release or unverified module defers the whole proposed NVIDIA change;
+no distinct recovery ABI means defer too. Keep the existing working stack.
+A future independently verified TTY/basic-graphics escape route must be
+labeled as such, not as a working NVIDIA desktop. Matching fixture metadata
+never proves an actual boot, working graphics, or permission to apply.
+
+After the blank-disk first install, boot a hybrid-GPU LUKS fixture and verify
+the unlock prompt is visible and usable on the actual display path before
+KDE starts. Do not select the early display owner using chassis type alone.
+[CachyOS chwd #270](https://github.com/CachyOS/chwd/issues/270) documents a
+fixed upstream example.

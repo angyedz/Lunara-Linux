@@ -45,11 +45,19 @@ def screen_has(stream, output, pattern):
     # OCR is deliberately independent of the guest's exit status and log strings:
     # these words have to be on a real framebuffer.
     with Image.open(screen) as img:
-        img = ImageOps.autocontrast(img.convert("L")).resize((img.width * 2, img.height * 2))
+        img = ImageOps.autocontrast(img.convert("L"))
+        ratio = max(1.0, min(2.0, 1920 / img.width))
         upscaled = output / "ocr.png"
-        img.save(upscaled)
-    text = subprocess.run(["tesseract", str(upscaled), "stdout", "--psm", "11"],
-                          check=True, capture_output=True, text=True, timeout=18).stdout
+        img.resize((round(img.width * ratio), round(img.height * ratio))).save(upscaled)
+    env = dict(os.environ, OMP_THREAD_LIMIT="1", OMP_NUM_THREADS="1")
+    try:
+        text = subprocess.run(["tesseract", str(upscaled), "stdout", "--psm", "11"],
+                              check=True, capture_output=True, text=True, timeout=15, env=env).stdout
+    except subprocess.TimeoutExpired:
+        # A dense boot console or a busy runner is not evidence that the route
+        # failed. Let the outer deadline retry; the newest raw PNG stays saved.
+        (output / "last-screen.txt").write_text("OCR timed out on this frame.\n", encoding="utf-8")
+        return False
     (output / "last-screen.txt").write_text(text, encoding="utf-8")
     return pattern.search(" ".join(text.lower().split())) is not None
 

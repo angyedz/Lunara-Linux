@@ -62,3 +62,14 @@ units. The current native prewrite job **still refuses writes**. Neither passing
 the synthetic tests nor a future witness result is authorization to write,
 Secure Boot evidence, or proof of a disk-only boot. No production or real-disk
 execution uses this file.
+
+## Follow-up before enabling reuse of an EFI System Partition
+
+This is separate from the first offline installation on an empty virtual
+disk. In file-backed QEMU, test an existing FAT EFI System Partition that
+passes the capacity rule but has less writable space than the exact boot
+files require. Show available and required space before any disk write and
+keep the disk unchanged on refusal. On a roomy control, keep a sentinel under
+an unrelated EFI vendor directory and verify both that sentinel and the
+installed-system boot. See [CachyOS Calamares #270](https://github.com/CachyOS/cachyos-calamares/issues/270)
+for the motivating bug report.

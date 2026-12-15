@@ -99,11 +99,71 @@ def plan_driver(obj):
     return done("candidate-only", "fixture-candidate-matches-pci-and-target-kernel")
 
 
+# This is the upstream NVIDIA release from the resolved artifacts, not either
+# Ubuntu package revision. A series number alone is intentionally rejected.
+NVIDIA_RELEASE = r"[0-9]{2,4}\.[0-9]{1,4}(?:\.[0-9]{1,4})?"
+
+
+def plan_driver_transition(obj):
+    fields(obj, {"schema", "target_kernel", "fallback_kernel", "secure_boot",
+                 "gpus", "candidate", "userspace_release", "modules"}, "transition inventory")
+    require(type(obj["schema"]) is int and obj["schema"] == 2, "unsupported transition schema")
+    target, fallback = obj["target_kernel"], obj["fallback_kernel"]
+    require(fallback is None or matches(ABI, fallback), "invalid fallback ABI")
+    release = obj["userspace_release"]
+    require(release is None or matches(NVIDIA_RELEASE, release), "invalid NVIDIA userspace release")
+    records = obj["modules"]
+    require(isinstance(records, list) and len(records) <= 2, "expected at most two module records")
+    modules = {}
+    for record in records:
+        fields(record, {"abi", "package", "release", "provider", "signature"}, "module record")
+        abi = record["abi"]
+        require(matches(ABI, abi) and abi in (target, fallback), "module ABI not in selected boot plan")
+        require(abi not in modules, "duplicate module ABI")
+        require(matches(r"linux-modules-nvidia-[a-z0-9.+~-]+", record["package"])
+                and matches(NVIDIA_RELEASE, record["release"]), "invalid module package or release")
+        require(record["provider"] in ("ubuntu-archive", "other", "unknown")
+                and record["signature"] in ("trusted", "unverified"), "invalid module evidence")
+        modules[abi] = record
+
+    base = {key: obj[key] for key in ("target_kernel", "secure_boot", "gpus", "candidate")}
+    result = plan_driver(dict(base, schema=1))
+    result.update(schema=2, fallback_kernel=fallback if fallback != target else None,
+                  graphics_boot_verified=False, checked_module_abis=[])
+    if result["status"] != "candidate-only":
+        return result
+    proposed = result["proposed_packages"]
+    result["proposed_packages"] = []
+
+    def defer(reason):
+        return dict(result, status="review-required", reason=reason)
+
+    if fallback is None or fallback == target:
+        return defer("no-distinct-recovery-kernel")
+    if release is None:
+        return defer("nvidia-userspace-release-not-established")
+    branch = re.fullmatch(DRIVER, proposed[0])[1]
+    for role, abi in (("default", target), ("fallback", fallback)):
+        module = modules.get(abi)
+        if module is None:
+            return defer(f"{role}-nvidia-module-missing")
+        if (module["package"] != f"linux-modules-nvidia-{branch}-{abi}"
+                or module["provider"] != "ubuntu-archive" or module["signature"] != "trusted"):
+            return defer(f"{role}-nvidia-module-package-or-trust-mismatch")
+        if module["release"] != release:
+            return defer(f"{role}-nvidia-module-userspace-release-mismatch")
+        result["checked_module_abis"].append(abi)
+    return dict(result, status="candidate-only", reason="both-kernel-modules-match-userspace-fixture",
+                proposed_packages=[proposed[0], modules[target]["package"], modules[fallback]["package"]])
+
+
 def main():
     try:
         raw = sys.stdin.buffer.read(MAX_BYTES + 1)
         require(len(raw) <= MAX_BYTES, "driver inventory exceeds 16 KiB")
-        result = plan_driver(json.loads(raw, object_pairs_hook=unique_object))
+        document = json.loads(raw, object_pairs_hook=unique_object)
+        planner = plan_driver_transition if isinstance(document, dict) and document.get("schema") == 2 else plan_driver
+        result = planner(document)
     except (OSError, ValueError, RecursionError) as error:
         print(f"Lunara driver plan: {error}", file=sys.stderr)
         return 2

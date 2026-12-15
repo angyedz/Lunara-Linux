@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -54,3 +55,14 @@ class SetupModesQmpTest(unittest.TestCase):
             (directory / "last-screen.png").write_bytes(b"old")
             with patch.object(MOD.QMP, "command"), self.assertRaisesRegex(RuntimeError, "framebuffer"):
                 MOD.screen_has(BytesIO(), directory, re.compile("lunara"))
+
+    def test_ocr_timeout_is_a_non_match_and_preserves_a_fresh_frame(self):
+        stream = Monitor()
+        with tempfile.TemporaryDirectory() as work, patch.object(
+            MOD.subprocess, "run", side_effect=subprocess.TimeoutExpired("tesseract", timeout=15)
+        ) as ocr:
+            directory = Path(work)
+            self.assertFalse(MOD.screen_has(stream, directory, re.compile("lunara")))
+            self.assertTrue((directory / "last-screen.png").is_file())
+            self.assertIn("timed out", (directory / "last-screen.txt").read_text())
+            self.assertEqual(ocr.call_args.kwargs["env"]["OMP_THREAD_LIMIT"], "1")

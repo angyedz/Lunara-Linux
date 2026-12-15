@@ -38,6 +38,68 @@ class Plans(unittest.TestCase):
         self.assertFalse(plan["apply_allowed"])
         return plan
 
+    def transition(self):
+        facts = self.driver()
+        data = self.kernel()
+        data["ga"]["abi"] = "6.17.0-42-generic"  # illustrative older GA fixture
+        plan = self.planned(KERNELS, data)
+        self.assertEqual(plan["default"]["abi"], facts["target_kernel"])
+        fallback = plan["fallback"]["abi"]
+        release = "580.123.45"
+        return dict(facts, schema=2, fallback_kernel=fallback, userspace_release=release, modules=[
+            {"abi": abi, "package": "linux-modules-nvidia-580-open-" + abi, "release": release,
+             "provider": "ubuntu-archive", "signature": "trusted"}
+            for abi in (facts["target_kernel"], fallback)
+        ])
+
+    def test_both_exact_kernels_match_the_full_resolved_driver_release(self):
+        facts = self.transition()
+        plan = self.planned(DRIVERS, facts)
+        self.assertEqual(plan["status"], "candidate-only")
+        self.assertEqual(plan["checked_module_abis"], [facts["target_kernel"], facts["fallback_kernel"]])
+        self.assertEqual(len(plan["proposed_packages"]), 3)
+        self.assertFalse(plan["graphics_boot_verified"])
+
+    def test_missing_old_or_untrusted_fallback_defers_the_whole_transaction(self):
+        for action, expected in (
+                ("missing", "fallback-nvidia-module-missing"),
+                ("point-release", "fallback-nvidia-module-userspace-release-mismatch"),
+                ("signing", "fallback-nvidia-module-package-or-trust-mismatch")):
+            with self.subTest(action=action):
+                facts = self.transition()
+                if action == "missing":
+                    facts["modules"].pop()
+                elif action == "point-release":
+                    facts["modules"][1]["release"] = "580.123.44"
+                else:
+                    facts["modules"][1]["signature"] = "unverified"
+                plan = self.planned(DRIVERS, facts)
+                self.assertEqual(plan["reason"], expected)
+                self.assertEqual(plan["proposed_packages"], [])
+
+    def test_same_abi_alias_or_missing_fallback_does_not_count_as_recovery(self):
+        for same in (True, False):
+            facts = self.transition()
+            facts["modules"].pop()
+            facts["fallback_kernel"] = facts["target_kernel"] if same else None
+            plan = self.planned(DRIVERS, facts)
+            self.assertIsNone(plan["fallback_kernel"])
+            self.assertEqual(plan["reason"], "no-distinct-recovery-kernel")
+            self.assertEqual(plan["proposed_packages"], [])
+
+    def test_no_guessing_from_series_or_ambiguous_evidence(self):
+        facts = self.transition()
+        facts["userspace_release"] = "580"
+        self.assertEqual(call(DRIVERS, facts).returncode, 2)
+        facts = self.transition()
+        facts["modules"][1] = facts["modules"][0].copy()
+        self.assertEqual(call(DRIVERS, facts).returncode, 2)
+        facts = self.transition()
+        facts["modules"][0]["release"] = "580.122.45"
+        plan = self.planned(DRIVERS, facts)
+        self.assertEqual(plan["reason"], "default-nvidia-module-userspace-release-mismatch")
+        self.assertEqual(plan["proposed_packages"], [])
+
     def test_driver_only_matches_exact_signed_archive_pair(self):
         facts = self.driver()
         self.assertEqual(self.planned(DRIVERS, facts)["status"], "candidate-only")
