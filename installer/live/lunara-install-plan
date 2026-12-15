@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ "$#" -eq 0 ]; then
+    set -- --dry-run
+fi
+exec /usr/bin/python3 -I -B /usr/lib/lunara/installer-plan.py "$@"

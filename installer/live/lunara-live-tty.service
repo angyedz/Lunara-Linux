@@ -1,0 +1,22 @@
+[Unit]
+Description=Lunara Live terminal planning shell
+ConditionKernelCommandLine=boot=casper
+ConditionKernelCommandLine=lunara.install=tty
+ConditionPathExists=/dev/tty1
+After=systemd-user-sessions.service plymouth-quit-wait.service
+Before=getty.target
+
+[Service]
+Type=idle
+ExecStart=/sbin/agetty --autologin lunara --noclear tty1 linux
+Restart=always
+RestartSec=1s
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+
+[Install]
+WantedBy=multi-user.target

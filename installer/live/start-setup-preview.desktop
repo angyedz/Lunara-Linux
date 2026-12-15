@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Lunara Setup Preview
+Name[ru]=Пробный установщик Lunara
+Exec=/usr/lib/lunara/start-setup-preview
+OnlyShowIn=KDE;
+NoDisplay=true
+Terminal=false

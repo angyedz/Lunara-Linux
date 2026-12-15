@@ -55,5 +55,19 @@ for entry in settings:Settings task-manager:TaskManager update:Update; do
         exit 1
     fi
 done
-systemctl --root="$root" enable sddm.service lunara-desktop-ready.service
+# These frontends belong to the desktop Live root only, not the installed payload.
+live="$repo/installer/live"
+install -Dm755 "$repo/installer/plan/plan.py" "$root/usr/lib/lunara/installer-plan.py"
+install -Dm755 "$live/lunara-install-plan" "$root/usr/bin/lunara-install-plan"
+install -Dm755 "$live/start-setup-preview.sh" "$root/usr/lib/lunara/start-setup-preview"
+install -Dm644 "$live/start-setup-preview.desktop" "$root/etc/xdg/autostart/lunara-setup-preview.desktop"
+install -Dm644 "$live/lunara-live-tty.service" "$root/etc/systemd/system/lunara-live-tty.service"
+install -Dm644 "$live/tty-greeting.sh" "$root/etc/profile.d/lunara-live-tty.sh"
+install -Dm755 "$repo/build/installer-ui/lunara-installer-preview" "$root/usr/bin/lunara-installer-preview"
+deps=$(chroot "$root" ldd /usr/bin/lunara-installer-preview)
+if grep -q 'not found' <<< "$deps"; then
+    printf '%s\n' "$deps" >&2
+    exit 1
+fi
+systemctl --root="$root" enable sddm.service lunara-desktop-ready.service lunara-live-tty.service
 systemctl --root="$root" set-default graphical.target

@@ -39,7 +39,7 @@ jobs:
       - name: Compile all Lunara applications against Ubuntu 26.04 Qt
         run: |
           mkdir -p build/settings build/task-manager build/update build/branding
-          docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 bash -ec 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev && for app in settings task-manager update; do cmake -S desktop/$app -B build/$app -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; cmake --build build/$app; done'
+          docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 bash -ec 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev && for app in settings task-manager update; do cmake -S desktop/$app -B build/$app -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; cmake --build build/$app; done; cmake -S installer/ui -B build/installer-ui -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUNARA_PLAN_BACKEND=/usr/lib/lunara/installer-plan.py; cmake --build build/installer-ui'
           rsvg-convert branding/wallpaper.svg -o build/branding/wallpaper.png
           bash scripts/build-cursors.sh
           python3 tests/verify-cursor-build.py build/branding/LunaraCursor
