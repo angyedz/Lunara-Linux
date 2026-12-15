@@ -195,6 +195,12 @@ def main():
                                          ("minimize", "maximize", "resize", "close"), 3)
                             send_shortcut(qmp, "esc")
                             send_shortcut(qmp, "ctrl", "f")
+                            # A real selection and clipboard make the edit
+                            # commands legible and exercise their enabled state.
+                            for key in ("a", "p", "p"):
+                                send_shortcut(qmp, key)
+                            send_shortcut(qmp, "ctrl", "a")
+                            send_shortcut(qmp, "ctrl", "c")
                             send_shortcut(qmp, "shift", "f10")
                             capture_menu(qmp, output / "edit-menu.png",
                                          ("copy", "paste", "select all"), 3)
