@@ -191,3 +191,86 @@ jobs:
             mode-proof/qemu.log
           if-no-files-found: warn
           retention-days: 7
+
+  native-setup-media:
+    needs: [preview, setup-modes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: angyedz/lun-iso
+          ref: f6dbb1376d576ebbae1912cb79574f1374ec89ea
+          path: .inputs/luniso
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: angyedz/Lunara-Boot
+          ref: 51e46829c8a8045b377ad28ee626de7efc743ac0
+          path: .inputs/Lunara-Boot
+          persist-credentials: false
+      - run: |
+          sudo apt-get -o APT::Update::Error-Mode=any update
+          sudo apt-get install -y --no-install-recommends build-essential binutils gnu-efi grub-common grub-efi-amd64-bin xorriso mtools
+      - uses: actions/download-artifact@v4
+        with:
+          name: lunara-desktop-amd64
+          path: iso
+      - name: Stage a new optical development image without modifying the original
+        run: |
+          python3 scripts/desktop-iso-manifest.py verify iso
+          ( cd iso && sha256sum --check SHA256SUMS )
+          make -C .inputs/Lunara-Boot check
+          mkdir native
+          xorriso -osirrox on -indev iso/lunara-amd64.iso -extract /casper "$PWD/native/payload"
+          python3 .inputs/luniso/scripts/stage-efi-iso.py             --payload "$PWD/native/payload"             --lunara-boot "$PWD/.inputs/Lunara-Boot/build/LunaraBoot.efi"             --out "$PWD/native/lunara-native-setup-uefi.iso"
+          ( cd native && sha256sum lunara-native-setup-uefi.iso > SHA256SUMS )
+          ( cd iso && sha256sum --check SHA256SUMS )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lunara-native-setup-uefi-unverified
+          path: |
+            native/lunara-native-setup-uefi.iso
+            native/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  native-setup-modes:
+    needs: native-setup-media
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [graphical, tty]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get -o APT::Update::Error-Mode=any update
+          sudo apt-get install -y --no-install-recommends ovmf qemu-system-x86 python3-pil tesseract-ocr tesseract-ocr-eng
+      - uses: actions/download-artifact@v4
+        with:
+          name: lunara-native-setup-uefi-unverified
+          path: native
+      - name: Boot the selected route from the native EFI menu
+        run: |
+          ( cd native && sha256sum --check SHA256SUMS )
+          python3 -u tests/setup-modes-qemu.py native/lunara-native-setup-uefi.iso '${{ matrix.mode }}' native-proof --lunaraboot
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lunara-native-setup-${{ matrix.mode }}-qemu
+          path: |
+            native-proof/*-qemu.png
+            native-proof/last-screen.png
+            native-proof/last-screen.txt
+            native-proof/serial.log
+            native-proof/qemu.log
+          if-no-files-found: warn
+          retention-days: 7

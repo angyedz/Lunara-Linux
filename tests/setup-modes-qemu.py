@@ -34,9 +34,14 @@ def key(stream, symbol, hold=55):
     time.sleep(hold / 1000 + 0.045)
 
 
-def screen_has(qmp, output, pattern):
+def screen_has(stream, output, pattern):
     screen = output / "last-screen.png"
-    QMP.capture(qmp, screen)
+    # This QMP server admits a single connected client. Capture over the
+    # already negotiated input channel, never a second QMP handshake.
+    screen.unlink(missing_ok=True)
+    QMP.command(stream, "screendump", {"filename": str(screen), "format": "png"})
+    if not screen.is_file() or screen.stat().st_size == 0:
+        raise RuntimeError("QEMU did not produce a framebuffer")
     # OCR is deliberately independent of the guest's exit status and log strings:
     # these words have to be on a real framebuffer.
     with Image.open(screen) as img:
@@ -54,6 +59,7 @@ def main():
     parser.add_argument("iso", type=Path)
     parser.add_argument("mode", choices=["graphical", "tty"])
     parser.add_argument("output", type=Path)
+    parser.add_argument("--lunaraboot", action="store_true", help="select the native UEFI menu instead of GRUB")
     args = parser.parse_args()
     iso = args.iso.resolve(strict=True)
     if not iso.is_file():
@@ -89,9 +95,15 @@ def main():
                     if "QMP" not in json.loads(stream.readline()):
                         raise RuntimeError("no QMP greeting")
                     QMP.command(stream, "qmp_capabilities")
-                    eventually(vm, 90, lambda: b"setup planning" in boot_log() or
-                               b"Calamares, no disk writes" in boot_log(), "real GRUB menu")
-                    key(stream, "g" if args.mode == "graphical" else "t")
+                    if args.lunaraboot:
+                        eventually(vm, 90, lambda: b"LunaraBoot" in boot_log() and
+                                   b"Selecting an entry does not authorize disk changes" in boot_log(),
+                                   "real native LunaraBoot menu")
+                        key(stream, "1" if args.mode == "graphical" else "2")
+                    else:
+                        eventually(vm, 90, lambda: b"setup planning" in boot_log() or
+                                   b"Calamares, no disk writes" in boot_log(), "real GRUB menu")
+                        key(stream, "g" if args.mode == "graphical" else "t")
                     mode_line = re.compile(rb"(?im)(?:kernel )?command line:[^\r\n]*\blunara\.install="
                                            + args.mode.encode() + rb"(?:\s|$)")
                     eventually(vm, 180, lambda: mode_line.search(boot_log()), f"{args.mode} kernel command line")
@@ -99,23 +111,23 @@ def main():
                         # Check branded words in e.g. the title or the welcome text,
                         # not just the presence of a Qt window.
                         pattern = re.compile(r"(?=.*\blunara\b)(?=.*\bpreview\b)(?=.*\bcalamares\b)")
-                        eventually(vm, 600, lambda: screen_has(socket_path, output, pattern),
+                        eventually(vm, 600, lambda: screen_has(stream, output, pattern),
                                    "visible branded Calamares preview", 4)
                     else:
                         greeting = re.compile(r"lunara live shell")
-                        eventually(vm, 600, lambda: screen_has(socket_path, output, greeting),
+                        eventually(vm, 600, lambda: screen_has(stream, output, greeting),
                                    "the real Live TTY login greeting", 4)
                         for char in "lunara-install-plan":
                             key(stream, "minus" if char == "-" else char)
                         key(stream, "ret")
                         prompt = re.compile(r"planning only|choose a number")
-                        eventually(vm, 35, lambda: screen_has(socket_path, output, prompt),
+                        eventually(vm, 35, lambda: screen_has(stream, output, prompt),
                                    "interactive planner prompt", 2)
                         for _ in range(4):
                             key(stream, "1")
                             key(stream, "ret")
                         result = re.compile(r"plan collected only|no installation has taken place")
-                        eventually(vm, 35, lambda: screen_has(socket_path, output, result),
+                        eventually(vm, 35, lambda: screen_has(stream, output, result),
                                    "read-only TTY plan result", 2)
             shutil.copyfile(output / "last-screen.png", output / f"{args.mode}-qemu.png")
             print(f"Verified the actual {args.mode} Live route; no target disk was attached.")

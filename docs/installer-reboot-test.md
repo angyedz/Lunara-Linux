@@ -49,3 +49,16 @@ recompute from an unknown input. The harness checks the exact read-only file
 descriptor QEMU will receive, before creating a guest disk or starting either
 VM, and includes the digest and byte size in the successful two-boot report.
 This is transfer-integrity evidence, not proof of authenticity or installation.
+
+## Post-write witness (not wired into the installer)
+
+`installer/calamares-write/postwrite-check.py` is a read-only witness for a
+future native Calamares write sequence. In the exact admitted VM it rechecks the
+live media and verifies that the mounted ext4 root and vfat ESP are distinct
+partitions of the one fixture disk, with matching UUIDs in the installed
+`fstab`. It also checks matching kernel/initramfs and a complete GRUB menu
+stanza, the x86-64 EFI application header, and the absence of known Live-only
+units. The current native prewrite job **still refuses writes**. Neither passing
+the synthetic tests nor a future witness result is authorization to write,
+Secure Boot evidence, or proof of a disk-only boot. No production or real-disk
+execution uses this file.

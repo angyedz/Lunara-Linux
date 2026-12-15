@@ -45,3 +45,15 @@ Design references:
   until the installed target reboots independently.
 
 These are design lessons from reports, not claims about their present status.
+
+## Same-image native EFI verification
+
+The optional development test keeps the regular BIOS/UEFI Desktop image
+untouched. It extracts the already verified live payload, pins the LunISO and
+LunaraBoot source commits, and builds a separate unsigned optical image for
+OVMF only. The native menu has to boot each real Live mode in a diskless VM:
+a visible Calamares welcome for graphical mode, and an ordinary TTY login
+that runs the read-only planner for terminal mode. Output from the separate
+synthetic EFI fixture is not accepted as Linux boot evidence. An uploaded
+`-unverified` image remains a development artifact and neither route counts
+as installation.
