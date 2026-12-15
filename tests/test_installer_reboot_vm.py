@@ -1,5 +1,6 @@
 """Validate the development-only two-boot host protocol without a real installer."""
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -156,6 +157,31 @@ class InstallerRebootHarnessTests(unittest.TestCase):
                 os.write(fd, b"not allowed")
         self.assertEqual(plain.read_bytes(), b"fixture")
 
+    def test_damaged_iso_never_creates_disk_or_calls_qemu(self):
+        iso = self.directory / "fixture.iso"
+        iso.write_bytes(b"iso damaged")
+        output = self.directory / "output"
+        with patch.object(VM.os, "geteuid", return_value=1000), \
+                patch.object(VM, "create_sparse_disk") as disk, patch.object(VM, "boot") as boot:
+            with self.assertRaisesRegex(RuntimeError, "SHA-256 mismatch before QEMU"):
+                VM.run(iso, output, hashlib.sha256(b"iso original").hexdigest())
+            disk.assert_not_called()
+            boot.assert_not_called()
+        self.assertFalse(output.exists())
+
+    def test_media_verification_hashes_the_same_fd_without_consuming_it(self):
+        iso = self.directory / "fixture.iso"
+        payload = b"iso" * (1024**2)
+        iso.write_bytes(payload)
+        sha256 = hashlib.sha256(payload).hexdigest()
+        with VM.open_iso_readonly(iso) as fd:
+            iso.rename(self.directory / "original.iso")
+            iso.write_bytes(b"other file")
+            self.assertEqual(VM.verify_iso(fd, sha256.upper()), (sha256, len(payload)))
+            self.assertEqual(os.read(fd, 3), b"iso")
+            with self.assertRaisesRegex(ValueError, "64 hex digits"):
+                VM.verify_iso(fd, "bad reference")
+
     def test_disk_compare_errors_are_not_accepted_as_writes(self):
         disk, reference = (self.directory / name for name in ("disk.raw", "blank.raw"))
         for path in (disk, reference):
@@ -182,6 +208,7 @@ class InstallerRebootHarnessTests(unittest.TestCase):
         path = self.fake_path()
         iso = self.directory / "input.iso"
         iso.write_bytes(b"iso fixture bytes")
+        sha256 = hashlib.sha256(iso.read_bytes()).hexdigest()
         variables = self.directory / "vars-template.fd"
         variables.write_text("vars template")
         def signal_login(endpoint, _deadline):
@@ -193,7 +220,7 @@ class InstallerRebootHarnessTests(unittest.TestCase):
                 with patch.dict(os.environ, {"PATH": path, "LUNARA_FAKE_INSTALL": scenario}), \
                         patch.object(VM, "VARS", variables), patch.object(VM.os, "geteuid", return_value=1000), \
                         patch.object(VM, "submit_fixture_login", side_effect=signal_login) as submit, \
-                        patch.object(sys, "argv", [str(SCRIPT), str(iso), str(output)]):
+                        patch.object(sys, "argv", [str(SCRIPT), str(iso), str(output), "--expected-sha256", sha256]):
                     if scenario == "success":
                         VM.main()
                     else:
@@ -206,6 +233,9 @@ class InstallerRebootHarnessTests(unittest.TestCase):
                 self.assertTrue((output / "installer-live-serial.log").is_file())
                 if scenario == "success":
                     report = json.loads((output / VM.REPORT).read_text())
+                    self.assertEqual(report["schema"], 2)
+                    self.assertEqual(report["iso_sha256"], sha256)
+                    self.assertEqual(report["iso_size_bytes"], iso.stat().st_size)
                     self.assertIs(report["installed_boot_has_iso"], False)
                     self.assertEqual(report["installed_greeter_marker"], VM.GREETER_READY)
                     self.assertEqual(report["installed_login_input"], "fixture-password-over-private-qmp")

@@ -11,7 +11,8 @@ seccomp support and the standard non-Secure-Boot Ubuntu OVMF 4M firmware
 files, run:
 
 ```sh
-python3 tests/installer-reboot-vm.py /path/to/installer-write-test.iso ./new-output-directory
+python3 tests/installer-reboot-vm.py /path/to/installer-write-test.iso ./new-output-directory \
+  --expected-sha256 "$EXPECTED_INSTALLER_ISO_SHA256"
 ```
 
 The test uses software emulation, 3 GiB VM memory and two guest CPUs.
@@ -42,3 +43,9 @@ off. The host rejects a marker from the wrong phase, duplicates and any
 `LUNARA_INSTALL_TEST_REFUSED`, `LUNARA_INSTALL_TEST_FAILED` or
 `LUNARA_INSTALLED_BOOT_FAILED` marker. The guest write test is not a
 hardware, Secure Boot or user-facing installer qualification.
+
+Provide the SHA-256 recorded by the trusted fixture build, not a checksum you
+recompute from an unknown input. The harness checks the exact read-only file
+descriptor QEMU will receive, before creating a guest disk or starting either
+VM, and includes the digest and byte size in the successful two-boot report.
+This is transfer-integrity evidence, not proof of authenticity or installation.

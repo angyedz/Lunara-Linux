@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lunara Welcome
+Name[ru]=Первые шаги Lunara
+Comment=Compare the ready-to-use and build-your-own profiles
+Comment[ru]=Выбор: готовая система или своя сборка
+Exec=/usr/bin/lpkg onboard
+TryExec=/usr/bin/lpkg
+Icon=preferences-system
+Terminal=true
+Categories=System;

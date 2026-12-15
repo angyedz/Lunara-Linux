@@ -2,9 +2,12 @@
 
 import argparse
 import contextlib
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
+import re
 import selectors
 import shutil
 import socket
@@ -88,6 +91,30 @@ def open_iso_readonly(path):
             os.close(fd)
     finally:
         os.close(path_fd)
+
+
+
+def verify_iso(media, expected_sha256):
+    if re.fullmatch(r"[a-fA-F0-9]{64}", expected_sha256) is None:
+        raise ValueError("the expected installer ISO SHA-256 must be 64 hex digits")
+    before = os.fstat(media)
+    digest = hashlib.sha256()
+    offset = 0
+    while offset < before.st_size:
+        block = os.pread(media, min(1024**2, before.st_size - offset), offset)
+        if not block:
+            raise RuntimeError("installer ISO became shorter during verification")
+        digest.update(block)
+        offset += len(block)
+    after = os.fstat(media)
+    if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+        after.st_size, after.st_mtime_ns, after.st_ctime_ns
+    ):
+        raise RuntimeError("installer ISO changed during verification")
+    measured = digest.hexdigest()
+    if not hmac.compare_digest(measured, expected_sha256.lower()):
+        raise RuntimeError("installer ISO SHA-256 mismatch before QEMU launch")
+    return measured, offset
 
 
 def create_sparse_disk(path):
@@ -271,12 +298,14 @@ def boot(command, logfile, *, live, timeout, pass_fds=(), greeter_qmp=None):
     require_marker(logfile.read_text(encoding="utf-8", errors="replace"), live=live)
 
 
-def run(iso, output):
+def run(iso, output, expected_sha256):
     if os.geteuid() == 0:
         raise ValueError("run the development-only QEMU test without sudo")
     with open_iso_readonly(iso) as media, tempfile.TemporaryDirectory(
         prefix="lunara-install-reboot-", dir="/tmp",
     ) as directory:
+        sha256, size = verify_iso(media, expected_sha256)
+        print(f"Installer ISO verified before QEMU: sha256={sha256} bytes={size}", flush=True)
         root = Path(directory)
         disk, reference, variables = root / "install.raw", root / "blank.raw", root / "vars.fd"
         create_sparse_disk(disk)
@@ -296,7 +325,9 @@ def run(iso, output):
         check_written_disk(disk, reference)
 
     report = {
-        "schema": 1,
+        "schema": 2,
+        "iso_sha256": sha256,
+        "iso_size_bytes": size,
         "result": "two-boot-test-ok",
         "firmware": "uefi",
         "disk_size_bytes": DISK_BYTES,
@@ -314,9 +345,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("iso", type=Path, help="instrumented installer write-test ISO, not a release ISO")
     parser.add_argument("output", type=Path, help="new directory for serial logs and result")
+    parser.add_argument("--expected-sha256", required=True,
+                        help="digest from the verified installer fixture build")
     args = parser.parse_args()
     try:
-        run(args.iso, args.output)
+        run(args.iso, args.output, args.expected_sha256)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Installer disk-reboot test: {error}\n")
 

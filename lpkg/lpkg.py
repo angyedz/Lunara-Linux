@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import textwrap
 
 PROFILES = Path("/usr/share/lunara/profiles.json")
 STATE = Path("/var/lib/lpkg")
@@ -115,6 +116,68 @@ def profiles(path=PROFILES):
     return obj["profiles"]
 
 
+ONBOARD_CHOICES = {
+    "ready-to-use": "Ready to use",
+    "build-my-system": "Let me build my system",
+}
+
+
+def onboarding_plan(catalog, choice):
+    base = set(catalog.get("base", []))
+    desktop = catalog.get("ready-to-use", [])
+    custom = catalog.get("build-my-system", [])
+    require(base and set(custom) == base and base <= set(desktop),
+            "onboarding requires consistent base, ready-to-use and build-my-system profiles")
+    return [package for package in desktop if package not in base] if choice == "ready-to-use" else custom
+
+
+def onboard(choice=None):
+    adjacent = Path(__file__).with_name("profiles.json")
+    catalog = profiles(adjacent if Path(__file__).name == "lpkg.py" and adjacent.is_file() else PROFILES)
+    print("Lunara Welcome")
+    print("Review your options. Nothing is installed, removed, enabled or saved.")
+
+    def show(profile):
+        packages = onboarding_plan(catalog, profile)
+        print(f"\n{ONBOARD_CHOICES[profile]}")
+        if profile == "ready-to-use":
+            print("A KDE desktop with a file manager, terminal, and networking tools.")
+            print("The Desktop live preview already uses this selection.")
+            print("Extra native packages compared with the base:")
+        else:
+            print("Start with the base selection and choose extra apps yourself.")
+            print("This option does not remove a desktop or apps already installed.")
+            print("Base native packages:")
+        print(textwrap.fill(" ".join(packages), width=76, initial_indent="  ", subsequent_indent="  ",
+                            break_on_hyphens=False, break_long_words=False))
+        print(f"Inspect the full selection: lpkg profile show {profile}")
+        print(f"Preview dependency changes separately: lpkg profile plan {profile}")
+        print("LMR modules are optional and separate from both profiles.")
+
+    if choice:
+        show(choice)
+        return
+    print("\n  1. Ready to use   (KDE desktop)")
+    print("  2. Let me build my system   (base + your choices)")
+    if not sys.stdin.isatty():
+        print("Run lpkg onboard ready-to-use or lpkg onboard build-my-system for details.")
+        return
+    while True:
+        try:
+            answer = input("\nReview 1 or 2, or press Enter to close: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if answer in ("", "q"):
+            return
+        if answer == "1":
+            show("ready-to-use")
+        elif answer == "2":
+            show("build-my-system")
+        else:
+            print("Choose 1, 2, or Enter.")
+
+
 def dispatch_engine(script, arguments):
     # Source checkout for developers, fixed installed location for the ISO.
     local = Path(__file__).with_name(script)
@@ -137,6 +200,8 @@ def parser():
     top.add_parser("module", help="manage independent .lmod extensions")
     top.add_parser("runtime", help="compatibility alias for module")
     top.add_parser("extension", help="manage explicitly trusted systemd drop-ins")
+    welcome = top.add_parser("onboard", help="review the first-use profiles, without changing your system")
+    welcome.add_argument("choice", nargs="?", choices=ONBOARD_CHOICES)
     profile = top.add_parser("profile", help="optional package selections, not modules").add_subparsers(
         dest="action", required=True)
     profile.add_parser("list")
@@ -175,6 +240,8 @@ def main():
     elif args.command == "info":
         exact_packages([args.query])
         run([CACHE, "show", "--", args.query])
+    elif args.command == "onboard":
+        onboard(args.choice)
     elif args.command == "profile":
         catalog = profiles()
         if args.action == "list":

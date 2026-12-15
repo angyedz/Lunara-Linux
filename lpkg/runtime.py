@@ -120,6 +120,10 @@ def settings_descriptor(path):
                   "settings descriptor must be a regular, non-writable file")
     with path.open("rb") as stream:
         obj = json_load(stream.read(MAX_MANIFEST + 1))
+    return validate_settings(obj)
+
+
+def validate_settings(obj):
     check(isinstance(obj, dict) and set(obj) == {"schema", "title", "description"}
                   and type(obj["schema"]) is int and obj["schema"] == 1,
                   "invalid Settings integration schema")
@@ -146,24 +150,32 @@ def mkdir_code(path):
         path.chmod(0o755)
 
 
+def bundle_members(archive):
+    items = archive.infolist()
+    check(0 < len(items) <= 512, "invalid file count")
+    check(sum(item.file_size for item in items) <= MAX_TOTAL, "bundle too large")
+    members = {}
+    for item in items:
+        check(not item.flag_bits & 1, "encrypted archives unsupported")
+        path = relative_path(item.filename)
+        check(path not in members, "duplicate bundle path")
+        check(not item.is_dir() and stat.S_IFMT(item.external_attr >> 16)
+              in (0, stat.S_IFREG), "only regular files allowed")
+        check(0 <= item.file_size <= MAX_FILE, "file too large")
+        check(str(path) == "module.json" or
+              (len(path.parts) >= 2 and path.parts[0] in DIRS),
+              "unsupported bundle path: " + str(path))
+        members[path] = item
+    check(PurePosixPath("module.json") in members, "missing module.json")
+    check(not any(parent in members for path in members for parent in path.parents),
+          "bundle file conflicts with a parent directory")
+    return members
+
+
 def unpack(bundle, target):
     """Extract only bounded, regular files. Never trust archive permissions."""
     with zipfile.ZipFile(bundle) as archive:
-        items = archive.infolist()
-        check(0 < len(items) <= 512, "invalid file count")
-        check(sum(item.file_size for item in items) <= MAX_TOTAL, "bundle too large")
-        seen = set()
-        for item in items:
-            check(not item.flag_bits & 1, "encrypted archives unsupported")
-            path = relative_path(item.filename)
-            check(path not in seen, "duplicate bundle path")
-            seen.add(path)
-            check(not item.is_dir() and stat.S_IFMT(item.external_attr >> 16)
-                  in (0, stat.S_IFREG), "only regular files allowed")
-            check(item.file_size <= MAX_FILE, "file too large")
-            check(str(path) == "module.json" or
-                  (len(path.parts) >= 2 and path.parts[0] in DIRS),
-                  "unsupported bundle path: " + str(path))
+        for path, item in bundle_members(archive).items():
             destination = target / path
             mkdir_code(destination.parent)
             with archive.open(item) as source, destination.open("xb") as out:
@@ -171,7 +183,6 @@ def unpack(bundle, target):
                 check(len(data) == item.file_size and len(data) <= MAX_FILE, "invalid file size")
                 out.write(data)
             destination.chmod(0o644)
-        check(PurePosixPath("module.json") in seen, "missing module.json")
         manifest = read_manifest(target / "module.json")
         settings_descriptor(target / "config/settings.json")
         entrypoint = target / manifest["entrypoint"]
@@ -536,6 +547,9 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("list")
     sub.add_parser("settings-json", help="read-only application integration API")
+    review = sub.add_parser("review", help="inspect a local bundle without trusting or installing it")
+    review.add_argument("bundle", type=Path)
+    review.add_argument("--json", action="store_true", help="emit a versioned JSON report")
     catalog = sub.add_parser("catalog", help="discover projects in a local module catalog")
     catalog.add_argument("id", nargs="?", help="optional exact project ID")
     catalog.add_argument("--channel", choices=("official", "community"))
@@ -567,6 +581,11 @@ def main():
     runner.add_argument("id")
     runner.add_argument("mode", choices=["isolated", "hybrid", "native"])
     args = parser.parse_args()
+    if args.action == "review":
+        sys.modules.setdefault("runtime", sys.modules[__name__])
+        from module_review import show
+        show(args)
+        return
     if args.action == "catalog":
         from module_catalog import show
         show(args)
