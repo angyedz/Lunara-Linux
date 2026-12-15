@@ -1,6 +1,6 @@
 [org.kde.kdecoration2]
 library=org.kde.breeze
 theme=Breeze
-BorderSize=Normal
-ButtonsOnLeft=
+BorderSize=Small
+ButtonsOnLeft=M
 ButtonsOnRight=IAX

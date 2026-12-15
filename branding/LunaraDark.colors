@@ -104,7 +104,7 @@ DecorationFocus=173,186,255
 DecorationHover=173,186,255
 
 [WM]
-activeBackground=34,40,56
+activeBackground=42,51,74
 activeForeground=238,242,255
-inactiveBackground=23,27,39
+inactiveBackground=27,33,49
 inactiveForeground=174,186,208

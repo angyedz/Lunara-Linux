@@ -2,7 +2,7 @@ name: QEMU desktop preview
 
 on:
   push:
-    branches: ['desktop/preview', 'features/modular-system', 'features/lmr-platform']
+    branches: ['desktop/preview', 'features/modular-system', 'features/lmr-platform', 'desktop/penumbra-menus']
   workflow_dispatch:
     inputs:
       benchmark_reference_run:
@@ -29,7 +29,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin mtools qemu-system-x86 python3 python3-pil make librsvg2-bin x11-apps
+          sudo apt-get install -y --no-install-recommends mmdebstrap ubuntu-keyring squashfs-tools xorriso grub-common grub-pc-bin grub-efi-amd64-bin mtools qemu-system-x86 python3 python3-pil make librsvg2-bin x11-apps tesseract-ocr tesseract-ocr-eng
       - name: Check preview scripts
         run: |
           make check
@@ -72,7 +72,9 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS
       - name: Boot KDE X11 in QEMU and capture screen
-        timeout-minutes: 14
+        timeout-minutes: 15
+        env:
+          LUNARA_CAPTURE_WINDOW_MENUS: "1"
         run: python3 -u tests/desktop-preview.py dist/lunara-amd64.iso dist/preview
       - name: Check optional benchmark reference run ID
         if: inputs.benchmark_reference_run != ''
@@ -138,6 +140,8 @@ jobs:
           path: |
             dist/preview/desktop.png
             dist/preview/settings.png
+            dist/preview/window-menu.png
+            dist/preview/edit-menu.png
           if-no-files-found: error
           retention-days: 7
       - name: Upload diagnostics
@@ -150,10 +154,13 @@ jobs:
             dist/preview/diagnostic.png
             dist/preview/desktop.png
             dist/preview/settings.png
+            dist/preview/window-menu.png
+            dist/preview/edit-menu.png
           if-no-files-found: ignore
           retention-days: 7
 
   setup-modes:
+    if: github.ref_name != 'desktop/penumbra-menus'
     needs: preview
     runs-on: ubuntu-24.04
     timeout-minutes: 22

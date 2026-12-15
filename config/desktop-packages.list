@@ -37,3 +37,11 @@ python3
 wmctrl
 libqt6svg6
 procps
+xdg-desktop-portal
+xdg-desktop-portal-kde
+xdg-desktop-portal-gtk
+kde-config-gtk-style
+breeze-gtk-theme
+xsettingsd
+python3-gi
+dconf-gsettings-backend

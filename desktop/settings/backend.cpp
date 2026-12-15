@@ -200,7 +200,8 @@ QString SettingsBackend::sessionType() const {
 }
 QStringList SettingsBackend::schemes() const {
     QStringList result;
-    for (const QString &name : {QStringLiteral("LunaraDark"), QStringLiteral("BreezeDark"), QStringLiteral("BreezeLight")}) {
+    for (const QString &name : {QStringLiteral("LunaraDark"), QStringLiteral("LunaraLight"),
+                                QStringLiteral("BreezeDark"), QStringLiteral("BreezeLight")}) {
         if (!QStandardPaths::locate(QStandardPaths::GenericDataLocation,
                                    "color-schemes/" + name + ".colors").isEmpty())
             result.append(name);

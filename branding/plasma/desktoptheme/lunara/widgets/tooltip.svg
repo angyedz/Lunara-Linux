@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="100" viewBox="0 0 56 100">
+<style id="current-color-scheme" type="text/css">
+  .ColorScheme-Background { color: #222838; }
+  .ColorScheme-Text { color: #eef2ff; }
+</style>
+<g transform="translate(0 0)">
+<rect id="center" x="10" y="10" width="24" height="24" class="ColorScheme-Background" fill="currentColor" opacity="1"/>
+<g id="top"><rect x="10" y="0" width="24" height="10" class="ColorScheme-Background" fill="currentColor" opacity="1"/><path class="ColorScheme-Text" fill="currentColor" opacity=".20" d="M10 0H34V1H10Z"/></g>
+<g id="bottom"><rect x="10" y="34" width="24" height="10" class="ColorScheme-Background" fill="currentColor" opacity="1"/><path class="ColorScheme-Text" fill="currentColor" opacity=".20" d="M10 43H34V44H10Z"/></g>
+<g id="left"><rect x="0" y="10" width="10" height="24" class="ColorScheme-Background" fill="currentColor" opacity="1"/><path class="ColorScheme-Text" fill="currentColor" opacity=".20" d="M0 10H1V34H0Z"/></g>
+<g id="right"><rect x="34" y="10" width="10" height="24" class="ColorScheme-Background" fill="currentColor" opacity="1"/><path class="ColorScheme-Text" fill="currentColor" opacity=".20" d="M43 10H44V34H43Z"/></g>
+<g id="topleft"><path transform="translate(0 0)" d="M10 0V10H0A10 10 0 0 1 10 0Z" class="ColorScheme-Background" fill="currentColor" opacity="1"/><path class="ColorScheme-Text" fill="currentColor" opacity=".20" d="M10 0A10 10 0 0 0 0 10H1A9 9 0 0 1 10 1Z"/></g>
+<g id="topright"><path transform="translate(34 0)" d="M0 0A10 10 0 0 1 10 10H0Z" class="ColorScheme-Background" fill="currentColor" opacity="1"/><path class="ColorScheme-Text" fill="currentColor" opacity=".20" d="M34 0A10 10 0 0 1 44 10H43A9 9 0 0 0 34 1Z"/></g>
+<g id="bottomright"><path transform="translate(34 34)" d="M0 0H10A10 10 0 0 1 0 10Z" class="ColorScheme-Background" fill="currentColor" opacity="1"/><path class="ColorScheme-Text" fill="currentColor" opacity=".20" d="M44 34A10 10 0 0 1 34 44V43A9 9 0 0 0 43 34Z"/></g>
+<g id="bottomleft"><path transform="translate(0 34)" d="M0 0H10V10A10 10 0 0 1 0 0Z" class="ColorScheme-Background" fill="currentColor" opacity="1"/><path class="ColorScheme-Text" fill="currentColor" opacity=".20" d="M0 34A10 10 0 0 0 10 44V43A9 9 0 0 1 1 34Z"/></g>
+</g>
+<g transform="translate(0 48)">
+<rect id="mask-center" x="10" y="10" width="24" height="24" fill="#000000" opacity="1"/>
+<rect id="mask-top" x="10" y="0" width="24" height="10" fill="#000000" opacity="1"/>
+<rect id="mask-bottom" x="10" y="34" width="24" height="10" fill="#000000" opacity="1"/>
+<rect id="mask-left" x="0" y="10" width="10" height="24" fill="#000000" opacity="1"/>
+<rect id="mask-right" x="34" y="10" width="10" height="24" fill="#000000" opacity="1"/>
+<path id="mask-topleft" transform="translate(0 0)" d="M10 0V10H0A10 10 0 0 1 10 0Z" fill="#000000" opacity="1"/>
+<path id="mask-topright" transform="translate(34 0)" d="M0 0A10 10 0 0 1 10 10H0Z" fill="#000000" opacity="1"/>
+<path id="mask-bottomright" transform="translate(34 34)" d="M0 0H10A10 10 0 0 1 0 10Z" fill="#000000" opacity="1"/>
+<path id="mask-bottomleft" transform="translate(0 34)" d="M0 0H10V10A10 10 0 0 1 0 0Z" fill="#000000" opacity="1"/>
+</g>
+<rect id="hint-stretch-borders" x="46" y="0" width="1" height="1" fill="#000" opacity="1"/>
+<rect id="hint-top-margin" x="46" y="3" width="1" height="6" fill="#000" opacity="1"/>
+<rect id="hint-bottom-margin" x="48" y="3" width="1" height="6" fill="#000" opacity="1"/>
+<rect id="hint-left-margin" x="0" y="94" width="6" height="1" fill="#000" opacity="1"/>
+<rect id="hint-right-margin" x="8" y="94" width="6" height="1" fill="#000" opacity="1"/>
+</svg>

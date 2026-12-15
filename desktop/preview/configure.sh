@@ -18,6 +18,14 @@ install -Dm644 "$here/preview-ready.service" "$root/etc/systemd/system/lunara-de
 install -Dm644 "$here/kdeglobals" "$root/etc/xdg/kdeglobals"
 repo="$(cd "$here/../.." && pwd)"
 install -Dm644 "$repo/branding/LunaraDark.colors" "$root/usr/share/color-schemes/LunaraDark.colors"
+install -Dm644 "$repo/branding/LunaraLight.colors" "$root/usr/share/color-schemes/LunaraLight.colors"
+# KDE's portal reports the actual Qt palette, not the General/ColorScheme name.
+# Seed the same palette as a vendor default before the session starts.
+awk '/^\[/ { emit = /^\[(Colors:.*|WM)\]$/ } emit' "$repo/branding/LunaraDark.colors" \
+    >> "$root/etc/xdg/kdeglobals"
+install -Dm644 "$here/kde-portals.conf" "$root/etc/xdg/xdg-desktop-portal/kde-portals.conf"
+install -Dm644 "$here/breezerc" "$root/etc/xdg/breezerc"
+install -Dm755 "$here/verify-appearance.py" "$root/usr/lib/lunara/verify-appearance"
 install -Dm644 "$repo/branding/logo.svg" "$root/usr/share/lunara/logo.svg"
 install -Dm644 "$repo/build/branding/wallpaper.png" "$root/usr/share/lunara/wallpaper.png"
 install -Dm644 "$repo/branding/icons/index.theme" "$root/usr/share/icons/Lunara/index.theme"

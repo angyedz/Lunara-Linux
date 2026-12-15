@@ -1,0 +1,10 @@
+[Common]
+ShadowSize=ShadowMedium
+ShadowStrength=150
+ShadowColor=16,22,36
+OutlineCloseButton=true
+
+[Style]
+MenuOpacity=100
+MenuItemDrawStrongFocus=true
+MnemonicsMode=MN_AUTO

@@ -431,9 +431,10 @@ L.AppWindow {
                             rowSpacing:10
                             Repeater {
                                 model:[
-                                    {id:"LunaraDark",name:"Lunara",bg:"#171b27",surface:"#222838",fg:"#eef2ff",accent:"#adbaff"},
-                                    {id:"BreezeLight",name:qsTr("Light"),bg:"#eff0f1",surface:"#ffffff",fg:"#232629",accent:"#3daee9"},
-                                    {id:"BreezeDark",name:qsTr("Dark"),bg:"#232629",surface:"#31363b",fg:"#eff0f1",accent:"#3daee9"}]
+                                    {id:"LunaraDark",name:qsTr("Lunara Dark"),bg:"#171b27",surface:"#222838",fg:"#eef2ff",accent:"#adbaff"},
+                                    {id:"LunaraLight",name:qsTr("Lunara Light"),bg:"#f3f5f8",surface:"#ffffff",fg:"#19212d",accent:"#245fa7"},
+                                    {id:"BreezeLight",name:qsTr("Breeze Light"),bg:"#eff0f1",surface:"#ffffff",fg:"#232629",accent:"#3daee9"},
+                                    {id:"BreezeDark",name:qsTr("Breeze Dark"),bg:"#232629",surface:"#31363b",fg:"#eff0f1",accent:"#3daee9"}]
                                 ItemDelegate {
                                     id:schemeCard
                                     required property var modelData

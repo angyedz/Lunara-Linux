@@ -8,6 +8,40 @@ C.TextField {
     color: Theme.text
     placeholderTextColor: Theme.secondaryText
     selectByMouse: true
+    ContextMenu {
+        id: editingMenu
+        objectName: "lunaraInputContextMenu"
+        parent: control
+        C.Action {
+            text: qsTr("Cut")
+            enabled: !control.readOnly && control.selectedText.length > 0
+            onTriggered: control.cut()
+        }
+        C.Action {
+            text: qsTr("Copy")
+            enabled: control.selectedText.length > 0
+            onTriggered: control.copy()
+        }
+        C.Action {
+            text: qsTr("Paste")
+            enabled: control.canPaste
+            onTriggered: control.paste()
+        }
+        C.Action {
+            text: qsTr("Select all")
+            enabled: control.length > 0
+            onTriggered: control.selectAll()
+        }
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: (point) => editingMenu.popup(point.position)
+    }
+    Shortcut {
+        sequences: ["Shift+F10", "Menu"]
+        enabled: control.activeFocus
+        onActivated: editingMenu.popup(Qt.point(0, control.height))
+    }
     background: Rectangle {
         implicitWidth: 160
         implicitHeight: 38

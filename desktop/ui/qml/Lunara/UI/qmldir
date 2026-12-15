@@ -9,3 +9,4 @@ NavigationItem 1.0 NavigationItem.qml
 Toggle 1.0 Toggle.qml
 InputField 1.0 InputField.qml
 ValueSlider 1.0 ValueSlider.qml
+ContextMenu 1.0 ContextMenu.qml

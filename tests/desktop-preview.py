@@ -62,6 +62,38 @@ def capture(qmp, destination):
         raise RuntimeError("QEMU did not produce an image")
 
 
+def send_shortcut(qmp, *keys):
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(10)
+        connection.connect(str(qmp))
+        with connection.makefile("rwb", buffering=0) as stream:
+            if "QMP" not in json.loads(stream.readline()):
+                raise RuntimeError("Expected QMP greeting for keyboard input")
+            command(stream, "qmp_capabilities")
+            command(stream, "send-key", {
+                "keys": [{"type": "qcode", "data": key} for key in keys], "hold-time": 85,
+            })
+    time.sleep(.2)
+
+
+def capture_menu(qmp, destination, words, required):
+    # A mapped app or sent shortcut is insufficient. Verify unique words on
+    # the real guest framebuffer; ordinary Settings lacks these command sets.
+    env = dict(os.environ, OMP_THREAD_LIMIT="1", OMP_NUM_THREADS="1")
+    deadline = time.monotonic() + 24
+    while time.monotonic() < deadline:
+        capture(qmp, destination)
+        try:
+            text = subprocess.run(["tesseract", str(destination), "stdout", "--psm", "11"],
+                                  check=True, capture_output=True, text=True, timeout=8, env=env).stdout
+        except subprocess.TimeoutExpired:
+            continue
+        if sum(word in " ".join(text.lower().split()) for word in words) >= required:
+            return
+        time.sleep(.5)
+    raise RuntimeError(f"No visible menu verified in {destination.name}")
+
+
 def assert_visible_changes(desktop, settings):
     with Image.open(desktop) as a, Image.open(settings) as b:
         a, b = a.convert("RGB"), b.convert("RGB")
@@ -155,6 +187,17 @@ def main():
                             source_commit=os.environ.get("GITHUB_SHA"),
                         )
                         print("Captured live Lunara Settings inside QEMU", flush=True)
+                        if os.environ.get("LUNARA_CAPTURE_WINDOW_MENUS") == "1":
+                            send_shortcut(qmp, "alt", "spc")
+                            capture_menu(qmp, output / "window-menu.png",
+                                         ("minimize", "maximize", "resize", "close"), 3)
+                            send_shortcut(qmp, "esc")
+                            send_shortcut(qmp, "ctrl", "f")
+                            send_shortcut(qmp, "shift", "f10")
+                            capture_menu(qmp, output / "edit-menu.png",
+                                         ("copy", "paste", "select all"), 3)
+                            send_shortcut(qmp, "esc")
+                            print("Captured real KWin window menu and Lunara field menu", flush=True)
                         return
                     time.sleep(2)
                 raise RuntimeError("Desktop readiness timed out")

@@ -22,29 +22,34 @@ xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id #'
 if xrandr | grep -q '^[[:space:]]*1280x800[[:space:]]'; then
     xrandr -s 1280x800 || true
 fi
-# Apply appearance without erasing any existing desktop containments.
-plasma-apply-lookandfeel -a org.lunara.desktop
-plasma-apply-desktoptheme lunara
-plasma-apply-cursortheme LunaraCursor
-kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze
-kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme Breeze
-dbus-send --session --print-reply --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure
-plasma-apply-colorscheme LunaraDark
-plasma-apply-wallpaperimage /usr/share/lunara/wallpaper.png
-kwriteconfig6 --file kdeglobals --group Icons --key Theme Lunara
-layout=/usr/share/plasma/look-and-feel/org.lunara.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
-dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript string:"$(cat "$layout")"
-[[ "$(kreadconfig6 --file plasmarc --group Theme --key name)" == lunara ]]
-[[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" == Lunara ]]
-[[ "$(kreadconfig6 --file kcminputrc --group Mouse --key cursorTheme)" == LunaraCursor ]]
-/usr/lib/lunara/verify-x11 panel
-# Normal Live sessions stop here; only our explicitly marked CI VM opens test apps.
-if [[ "$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)" != "Lunara CI Preview" ]]; then
-    exit 0
+# Normal Live users keep their later theme changes. Fresh CI sessions always
+# exercise the packaged defaults in a disposable home.
+preview_product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+style_stamp="$HOME/.cache/lunara-appearance-initialized"
+if [[ "$preview_product" == "Lunara CI Preview" || ! -e "$style_stamp" ]]; then
+    plasma-apply-lookandfeel -a org.lunara.desktop
+    plasma-apply-desktoptheme lunara
+    plasma-apply-cursortheme LunaraCursor
+    dbus-send --session --print-reply --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure
+    plasma-apply-colorscheme LunaraDark
+    plasma-apply-wallpaperimage /usr/share/lunara/wallpaper.png
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme Lunara
+    layout=/usr/share/plasma/look-and-feel/org.lunara.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
+    dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript string:"$(cat "$layout")"
+    [[ "$(kreadconfig6 --file plasmarc --group Theme --key name)" == lunara ]]
+    [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" == Lunara ]]
+    [[ "$(kreadconfig6 --file kcminputrc --group Mouse --key cursorTheme)" == LunaraCursor ]]
+    touch "$style_stamp"
 fi
+# Only our explicitly marked CI VM opens test apps.
+[[ "$preview_product" == "Lunara CI Preview" ]] || exit 0
+/usr/lib/lunara/verify-x11 panel
+# Test both native preference changes through the real session services; our
+# test restores the initial Dark palette before rendering the Desktop shots.
+/usr/lib/lunara/verify-appearance
 # Confirm each bundled application renders a real X11 window before the desktop capture.
 for app in task-manager update; do
-    QT_QUICK_BACKEND=software "lunara-$app" --theme dark >"$HOME/.cache/lunara-$app-preview.log" 2>&1 &
+    QT_QUICK_BACKEND=software "lunara-$app" --theme system >"$HOME/.cache/lunara-$app-preview.log" 2>&1 &
     pid=$!
     /usr/lib/lunara/verify-x11 "$app" "$pid"
     kill -0 "$pid"
@@ -60,7 +65,7 @@ for attempt in {1..100}; do
     sleep 1
 done
 [[ -f /run/lunara-preview/desktop-captured ]]
-QT_QUICK_BACKEND=software lunara-settings --theme dark --page appearance >"$HOME/.cache/lunara-settings-preview.log" 2>&1 &
+QT_QUICK_BACKEND=software lunara-settings --theme system --page appearance >"$HOME/.cache/lunara-settings-preview.log" 2>&1 &
 settings_pid=$!
 /usr/lib/lunara/verify-x11 settings "$settings_pid"
 kill -0 "$settings_pid"

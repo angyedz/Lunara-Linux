@@ -20,6 +20,7 @@ set(module_files
     qml/Lunara/UI/NavigationItem.qml
     qml/Lunara/UI/Toggle.qml
     qml/Lunara/UI/InputField.qml
+    qml/Lunara/UI/ContextMenu.qml
     qml/Lunara/UI/ValueSlider.qml
 )
 install(FILES ${module_files} DESTINATION "${CMAKE_INSTALL_LIBDIR}/qt6/qml/Lunara/UI")

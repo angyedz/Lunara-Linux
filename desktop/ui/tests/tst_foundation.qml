@@ -58,7 +58,7 @@ Item {
             compare(window.palette.window, L.Theme.window)
             compare(window.palette.highlight, L.Theme.accent)
             const darkWindow = window.palette.window.toString()
-            compare(darkWindow, "#20242c")
+            compare(darkWindow, "#171b27")
             L.Theme.mode = "light"
             verify(!L.Theme.dark)
             tryCompare(window.palette, "window", L.Theme.window)
@@ -98,6 +98,25 @@ Item {
             for (const letter of "lunara")
                 keyClick(letter)
             compare(field.text, "lunara")
+        }
+
+        function test_edit_context_menu_follows_palette() {
+            const menu = findChild(field, "lunaraInputContextMenu")
+            verify(menu !== null)
+            field.text = "Lunara"
+            field.select(0, 3)
+            L.Theme.mode = "dark"
+            mouseClick(field, 28, 12, Qt.RightButton)
+            tryCompare(menu, "opened", true)
+            compare(menu.background.color, L.Theme.surface)
+            compare(menu.actionAt(1).enabled, true)
+            menu.actionAt(3).trigger()
+            compare(field.selectedText, "Lunara")
+            L.Theme.mode = "light"
+            compare(menu.background.color, L.Theme.surface)
+            compare(menu.background.color.toString(), "#ffffff")
+            keyClick(Qt.Key_Escape)
+            tryCompare(menu, "opened", false)
         }
 
         function test_slider_keyboard() {

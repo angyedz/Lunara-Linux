@@ -1,5 +1,5 @@
 [Settings]
-FallbackTheme=breeze-dark
+FallbackTheme=default
 
 [ContrastEffect]
 enabled=true

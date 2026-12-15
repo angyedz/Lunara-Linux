@@ -9,3 +9,19 @@ Recovery after identical wallpaper-only captures: temporarily use the last known
 ## Integrated desktop preview
 
 The desktop image bundles the tested Settings, Task Manager and Update applications with one shared Lunara UI snapshot (5ba2546). The default wallpaper is the original 4K Penumbra SVG; Plasma uses a 44 px floating panel, a graphite and periwinkle palette, and pinned applications. Native Breeze decoration and the stock clock remain active for reliability. Ordinary live boots do not open screenshot-test windows. CI marks its QEMU guest via SMBIOS and verifies the visible windows of all three applications. A successful desktop boot publishes `lunara-desktop-amd64` with ISO, checksum and package manifest. This is a live development image, not an installer; the desktop CI boot is BIOS only.
+
+## Adaptive Penumbra chrome and menus
+
+Lunara Dark and Lunara Light define the actual native window, view,
+selection, tooltip and active/inactive title-bar colors. KWin retains its
+Breeze decoration engine for snapping, system menus and resize hit-testing,
+with a smaller border, outlined Close, an explicit window menu button and
+softer shadows. Applications using the native KDE Qt style inherit these
+palettes; own-drawn title bars are not replaced.
+
+Plasma's own popups share a rounded opaque menu surface with a one-pixel
+edge, using palette-driven KSvg roles. Lunara input fields have a separate
+native-control-based menu with keyboard access (Shift+F10 or Menu), and
+respect read-only text. Third-party menus that use their own toolkit design
+retain that behavior. The preview captures real KWin and Lunara menus in
+QEMU, rather than screenshots of mockups.
