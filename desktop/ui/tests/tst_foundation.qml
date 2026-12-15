@@ -117,6 +117,11 @@ Item {
             compare(menu.background.color.toString(), "#ffffff")
             keyClick(Qt.Key_Escape)
             tryCompare(menu, "opened", false)
+            field.forceActiveFocus()
+            keyClick(Qt.Key_F10, Qt.ShiftModifier)
+            tryCompare(menu, "opened", true)
+            keyClick(Qt.Key_Escape)
+            tryCompare(menu, "opened", false)
         }
 
         function test_slider_keyboard() {

@@ -188,7 +188,9 @@ def main():
                         )
                         print("Captured live Lunara Settings inside QEMU", flush=True)
                         if os.environ.get("LUNARA_CAPTURE_WINDOW_MENUS") == "1":
-                            send_shortcut(qmp, "alt", "spc")
+                            # KWin's Window Operations shortcut is Alt+F3.
+                            # Alt+Space instead opens Plasma's KRunner.
+                            send_shortcut(qmp, "alt", "f3")
                             capture_menu(qmp, output / "window-menu.png",
                                          ("minimize", "maximize", "resize", "close"), 3)
                             send_shortcut(qmp, "esc")
