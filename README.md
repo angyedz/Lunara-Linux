@@ -21,4 +21,6 @@ The build requires root for bootstrapping the root filesystem. Output is written
 
 GitHub Actions runs the build and separate BIOS/UEFI boot checks. Only images that pass both checks are uploaded as `lunara-amd64`; a failed boot check may produce a clearly named `lunara-amd64-unverified` artifact for debugging. QEMU serial logs are streamed to the job and saved in `dist/`. If `dist/` was created by an older root-only build, make it writable by your build user before running tests. Development images are not installers and do not support Secure Boot at this stage.
 
+Lunara currently uses the Ubuntu `linux-image-generic` package, not a Lunara kernel. Hardware support and minimum memory for installation are not yet qualified. See the [release quality gates](docs/release-quality-gates.md) for what we must verify before calling an image installable.
+
 See [architecture](docs/architecture.md) for design and implementation boundaries and the [development roadmap](docs/roadmap.md) for release milestones.

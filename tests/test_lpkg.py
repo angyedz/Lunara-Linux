@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -42,6 +43,17 @@ class TestLpkg(unittest.TestCase):
         with patch.object(lpkg, "run", return_value="git\n"), patch.object(lpkg, "installed", return_value=False):
             with self.assertRaises(lpkg.Error):
                 lpkg.apt_install(["git"], only_upgrade=True)
+
+    def test_apt_update_requires_all_sources_to_refresh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with patch.object(lpkg, "require_root"), \
+                 patch.object(lpkg, "package_lock", side_effect=lambda: lock(directory)), \
+                 patch.object(lpkg, "run", side_effect=subprocess.CalledProcessError(100, lpkg.APT)) as run, \
+                 patch.object(sys, "argv", ["lpkg", "update"]):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    lpkg.main()
+                run.assert_called_once_with([lpkg.APT, "-o", "APT::Update::Error-Mode=any", "update"])
 
     def test_profile_catalog_has_no_module_registration(self):
         with tempfile.TemporaryDirectory() as tmp:

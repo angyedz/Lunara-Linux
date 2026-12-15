@@ -56,7 +56,7 @@ def installed(package):
     return result.returncode == 0 and result.stdout == "installed"
 
 
-def apt_apply(args):
+def apt_apply(args, local_deb=None):
     local = Path(__file__).with_name("runtime.py")
     if not local.is_file():
         sys.path.insert(0, "/usr/lib/lunara")
@@ -67,7 +67,11 @@ def apt_apply(args):
     store = runtime.Store()
     try:
         with store.lock():
-            check_plan(args, store.entries())
+            if local_deb is not None:
+                from local_deb import prepare
+                args = prepare(args, store.entries(), local_deb)
+            else:
+                check_plan(args, store.entries())
             run(args)
     except runtime.Error as exc:
         raise Error(str(exc)) from exc
@@ -88,6 +92,23 @@ def apt_install(items, simulate=False, yes=False, only_upgrade=False):
     if only_upgrade:
         args.append("--only-upgrade")
     (run if simulate else apt_apply)(args + ["--no-remove", "install", "--"] + items)
+
+
+def install_request(items, yes=False):
+    if not any(item.endswith(".deb") and "/" in item for item in items):
+        apt_install(items, yes=yes)
+        return
+    require(len(items) == 1, "install one local .deb at a time; APT resolves its dependencies")
+    if not Path(__file__).with_name("local_deb.py").is_file():
+        sys.path.insert(0, "/usr/lib/lunara")
+    from local_deb import explicit_deb, runtime, stage
+    require(explicit_deb(items[0]), "use an explicit local .deb path, e.g. ./app.deb")
+    try:
+        with stage(items[0], STATE) as local:
+            apt_apply([APT] + (["-y"] if yes else [])
+                      + ["--no-remove", "install", "--", str(local)], local_deb=local)
+    except runtime.Error as exc:
+        raise Error(str(exc)) from exc
 
 
 def require_root():
@@ -224,15 +245,16 @@ def main():
         require_root()
         with package_lock():
             if args.command == "install":
-                apt_install(args.packages, yes=args.yes)
+                install_request(args.packages, yes=args.yes)
             elif args.command == "remove":
                 exact_packages(args.packages)
                 apt_apply([APT] + (["-y"] if args.yes else []) + ["remove", "--"] + args.packages)
             elif args.command == "upgrade" and args.packages:
                 apt_install(args.packages, yes=args.yes, only_upgrade=True)
+            elif args.command == "update":
+                run([APT, "-o", "APT::Update::Error-Mode=any", "update"])
             else:
-                execute = apt_apply if args.command == "upgrade" else run
-                execute([APT] + (["-y"] if getattr(args, "yes", False) else []) + [args.command])
+                apt_apply([APT] + (["-y"] if args.yes else []) + ["upgrade"])
     elif args.command == "list":
         run([DPKG, "-W"])
     elif args.command == "search":

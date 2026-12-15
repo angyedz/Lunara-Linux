@@ -30,6 +30,20 @@ jobs:
           dpkg-query -S /usr/bin/lpkg | grep -Fx 'lunara-lpkg: /usr/bin/lpkg'
           dpkg-query -W -f='${Version}\n' lunara-lpkg | grep -Fx "$version"
           lpkg --version
+          # Both entry points use the installed lpkg, not the source copy.
+          sudo lpkg update
+          sudo lpkg install -y hello
+          dpkg-query -W -f='${db:Status-Status}\n' hello | grep -Fx installed
+          fixture=$(mktemp -d)
+          mkdir -p "$fixture/root/DEBIAN" "$fixture/root/usr/share/lunara-local-deb-ci"
+          printf '%s\n' 'Package: lunara-local-deb-ci' 'Version: 1.0' 'Architecture: all' \
+            'Maintainer: Lunara CI <ci@example.invalid>' 'Depends: hello' \
+            'Description: Harmless CI fixture for the local DEB entry point' > "$fixture/root/DEBIAN/control"
+          printf 'installed via lpkg\n' > "$fixture/root/usr/share/lunara-local-deb-ci/marker"
+          dpkg-deb --root-owner-group --build "$fixture/root" "$fixture/local.deb"
+          ( cd "$fixture"; sudo lpkg install -y ./local.deb )
+          dpkg-query -W -f='${db:Status-Status}\n' lunara-local-deb-ci | grep -Fx installed
+          grep -Fx 'installed via lpkg' /usr/share/lunara-local-deb-ci/marker
           dpkg-query -S /usr/share/applications/org.lunara.Welcome.desktop | grep -Fx 'lunara-lpkg: /usr/share/applications/org.lunara.Welcome.desktop'
           lpkg onboard ready-to-use | grep -F 'Ready to use'
           lpkg onboard build-my-system | grep -F 'Let me build my system'

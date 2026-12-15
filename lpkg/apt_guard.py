@@ -18,13 +18,14 @@ def planned_versions(output):
             name, version = line.split()[1], None
         else:
             continue
+        runtime.check(name not in changes, "duplicate package in APT plan")
         changes[name] = version
     return changes
 
 
-def check_plan(args, modules):
+def check_plan(args, modules, always=False):
     dependencies = {pkg for obj in modules for pkg in obj["packages"]}
-    if not dependencies:
+    if not dependencies and not always:
         return
     simulation = subprocess.run([args[0], "-s", *args[1:]], check=True, text=True,
                                 stdout=subprocess.PIPE, env=dict(os.environ, LC_ALL="C")).stdout
@@ -38,3 +39,4 @@ def check_plan(args, modules):
             affected = [changes[x] for x in keys]
             runtime.check(all(runtime.compatible(obj, name, ver) for ver in affected),
                           f"APT plan breaks {obj['id']}: {name}. Update or remove the module first.")
+    return changes, native

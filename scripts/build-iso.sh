@@ -44,6 +44,7 @@ export LUNARA_LPKG_DEB="$work/lunara-lpkg.deb"
 bash "$repo/scripts/build-lpkg-deb.sh" "$LUNARA_LPKG_DEB"
 mmdebstrap --mode=root --variant=apt --architectures=amd64 \
     --aptopt='APT::Install-Recommends "false"' \
+    --aptopt='APT::Update::Error-Mode "any"' \
     --include="$packages" \
     --customize-hook='bash "$LUNARA_REPO/scripts/configure-rootfs.sh" "$1"' \
     "$suite" "$root" \

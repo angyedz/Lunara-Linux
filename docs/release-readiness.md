@@ -40,3 +40,24 @@ references and always reports `release_authorized: false`.
   temporary test setups. Do not deploy production keys or feeds.
 - Open each cited artifact or report, confirm its provenance and read known
   limits before making any claim. Public release requires separate approval.
+
+## Records that need structured facts
+
+- `installer_qemu_offline_install`: `virtual_nic_count: 0`,
+  `required_network_steps: false`, `iso_detached_before_reboot: true`, and
+  `ordinary_desktop_login: true`.
+- `installer_qemu_failure_paths`: record `missing_or_corrupt_payload`,
+  `required_network_unavailable` (an explicitly network-required branch),
+  `insufficient_disk_space`, and `installed_target_unbootable`. Every outcome
+  needs a nonzero `exit_code`, `success_reported: false`, and a useful
+  `diagnostic`. That last scenario refers to the verified two-boot harness
+  rejecting an unbootable result, not an installer predicting a future boot.
+- `installer_qemu_2g_claim`: record the offline facts, `memory_mib: 2048`,
+  measured `peak_ram_mib` and `peak_swap_mib`, and the tested `swap_policy`.
+  This is evidence for one VM configuration, not minimum physical hardware.
+- `installed_nvidia_claim`: require installed hardware, the NVIDIA GPU model,
+  driver version and session type, with separately observed normal and
+  safe-graphics desktops. QEMU cannot stand in for the named hardware.
+
+The last two rows are optional unless making those claims. A missing row is
+`not_run`, not a pass. See [quality gates](release-quality-gates.md).

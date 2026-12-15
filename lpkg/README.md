@@ -101,3 +101,19 @@ Future extension types can add managed assets, configuration and narrow mount me
   commands or privileged controls. Modules without a card stay unchanged.
 - See [OTA operations](../docs/module-ota.md) for signing, client enrollment,
   upgrades, and rollback. Updates are opt-in and separate from native APT.
+
+### Install a local Debian package
+
+Use `sudo lpkg install ./app.deb` (an absolute path or a path starting with
+`../` also works). Use one file per command; APT resolves its dependencies
+from the configured repositories. Named packages such as `sudo lpkg install
+git` and `.lmod` imports via the module command remain separate.
+
+Only install local DEBs you trust: their maintainer scripts run as root.
+A standalone DEB is not authenticated by APT repository signatures.
+`lpkg` first copies the regular file to a root-controlled staging directory
+(final symlinks are refused; 4 GiB maximum). It then checks APT's simulated
+plan against existing module package bounds, refuses removals, and checks
+the actual archives APT offers to dpkg against the approved package versions
+and the exact local bytes. A file already installed at the same version
+is not automatically reinstalled.

@@ -36,6 +36,7 @@ layout=/usr/share/plasma/look-and-feel/org.lunara.desktop/contents/layouts/org.k
 dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript string:"$(cat "$layout")"
 [[ "$(kreadconfig6 --file plasmarc --group Theme --key name)" == lunara ]]
 [[ "$(kreadconfig6 --file kdeglobals --group Icons --key Theme)" == Lunara ]]
+[[ "$(kreadconfig6 --file kcminputrc --group Mouse --key cursorTheme)" == LunaraCursor ]]
 /usr/lib/lunara/verify-x11 panel
 # Normal Live sessions stop here; only our explicitly marked CI VM opens test apps.
 if [[ "$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)" != "Lunara CI Preview" ]]; then
