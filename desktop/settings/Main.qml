@@ -68,7 +68,7 @@ L.AppWindow {
         required property var modelData
         Layout.fillWidth:true
         visible:window.matches(modelData)
-        implicitHeight:38
+        implicitHeight:34
         leftPadding:10
         rightPadding:8
         topPadding:4
@@ -191,8 +191,8 @@ L.AppWindow {
         spacing:12
         Item {
             Layout.fillHeight:true
-            Layout.preferredWidth:244
-            Layout.minimumWidth:220
+            Layout.preferredWidth:226
+            Layout.minimumWidth:206
             Rectangle {
                 anchors.fill:parent
                 anchors.topMargin:3
@@ -208,7 +208,7 @@ L.AppWindow {
             }
             ColumnLayout {
                 anchors.fill:parent
-                anchors.margins:14
+                anchors.margins:12
                 spacing:12
                 RowLayout {
                     Layout.fillWidth:true
@@ -264,10 +264,10 @@ L.AppWindow {
             contentWidth:availableWidth
             ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
             ColumnLayout {
-                x:18
-                y:16
-                width:Math.max(0, contentScroll.availableWidth-36)
-                spacing:18
+                x:16
+                y:14
+                width:Math.max(0, contentScroll.availableWidth-32)
+                spacing:14
                 L.SectionHeading { Layout.fillWidth:true; title:window.current.title; description:window.current.description }
                 L.Card {
                     glass:true
@@ -283,23 +283,23 @@ L.AppWindow {
                             columnSpacing:12
                             rowSpacing:12
                             Repeater {
-                                model:[{id:"LunaraDark",name:"Lunara",bg:"#1b2028",surface:"#34475f",fg:"#edf2f8"},{id:"BreezeLight",name:qsTr("Light"),bg:"#eff0f1",surface:"#fff",fg:"#232629"},{id:"BreezeDark",name:qsTr("Dark"),bg:"#232629",surface:"#35393e",fg:"#eff0f1"}]
+                                model:[{id:"LunaraDark",name:"Lunara",bg:"#171b27",surface:"#303b58",fg:"#eef2ff",accent:"#adbaff"},{id:"BreezeLight",name:qsTr("Light"),bg:"#eff0f1",surface:"#fff",fg:"#232629",accent:"#3daee9"},{id:"BreezeDark",name:qsTr("Dark"),bg:"#232629",surface:"#35393e",fg:"#eff0f1",accent:"#3daee9"}]
                                 ItemDelegate {
                                     id:schemeCard
                                     required property var modelData
                                     Layout.fillWidth:true
                                     Layout.preferredWidth:0
-                                    implicitHeight:128
+                                    implicitHeight:108
                                     enabled:settingsBackend.schemes.includes(modelData.id)&&!settingsBackend.applying
                                     highlighted:settingsBackend.currentScheme===modelData.id
                                     Accessible.name:qsTr("Apply %1 system colors").arg(modelData.name)
                                     onClicked:settingsBackend.applyScheme(modelData.id)
-                                    background:Rectangle { radius:10; color:L.Theme.glassField; border.width:schemeCard.highlighted?2:1; border.color:schemeCard.highlighted?L.Theme.accent:schemeCard.hovered?L.Theme.selectedBorder:L.Theme.glassBorder }
+                                    background:Rectangle { radius:10; color:L.Theme.glassField; border.width:schemeCard.visualFocus||schemeCard.highlighted?2:1; border.color:schemeCard.visualFocus||schemeCard.highlighted?L.Theme.accent:schemeCard.hovered?L.Theme.selectedBorder:L.Theme.glassBorder }
                                     contentItem:ColumnLayout {
                                         spacing:6
                                         Rectangle {
                                             Layout.fillWidth:true
-                                            Layout.preferredHeight:78
+                                            Layout.preferredHeight:66
                                             radius:6
                                             color:schemeCard.modelData.bg
                                             border.color:L.Theme.border
@@ -311,7 +311,7 @@ L.AppWindow {
                                                 color:schemeCard.modelData.surface
                                                 Rectangle { x:7; y:8; width:parent.width*.66; height:4; radius:2; color:schemeCard.modelData.fg; opacity:.8 }
                                                 Rectangle { x:7; y:19; width:parent.width*.45; height:3; radius:1; color:schemeCard.modelData.fg; opacity:.45 }
-                                                Rectangle { anchors.right:parent.right; anchors.bottom:parent.bottom; anchors.margins:6; width:26; height:10; radius:3; color:"#8ab9fb" }
+                                                Rectangle { anchors.right:parent.right; anchors.bottom:parent.bottom; anchors.margins:6; width:26; height:10; radius:3; color:schemeCard.modelData.accent }
                                             }
                                         }
                                         Label { Layout.fillWidth:true; text:schemeCard.modelData.name; horizontalAlignment:Text.AlignHCenter; color:L.Theme.text }

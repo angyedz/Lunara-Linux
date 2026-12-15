@@ -1,31 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 1920 1080">
-  <title>Lunara — Lunar tide</title>
+  <title>Lunara — Penumbra</title>
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0.8" y2="1">
-      <stop stop-color="#111823"/><stop offset=".54" stop-color="#293b55"/><stop offset="1" stop-color="#7286a0"/>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#0b101d"/><stop offset=".62" stop-color="#181c36"/><stop offset="1" stop-color="#25254b"/>
     </linearGradient>
-    <radialGradient id="halo">
-      <stop stop-color="#c5dbf5" stop-opacity=".24"/><stop offset=".5" stop-color="#91b4de" stop-opacity=".08"/><stop offset="1" stop-color="#91b4de" stop-opacity="0"/>
+    <radialGradient id="glow">
+      <stop stop-color="#9f98ff" stop-opacity=".63"/><stop offset=".43" stop-color="#6865c8" stop-opacity=".22"/><stop offset="1" stop-color="#6865c8" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="ridge" x1="0" y1="0" x2=".8" y2="1">
-      <stop stop-color="#647c99"/><stop offset="1" stop-color="#25364b"/>
+    <linearGradient id="rim" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#756dd9"/><stop offset=".48" stop-color="#e0e4ff"/><stop offset=".8" stop-color="#a4abff"/><stop offset="1" stop-color="#303362" stop-opacity=".12"/>
     </linearGradient>
-    <linearGradient id="wave" x1="0" y1="0" x2=".3" y2="1">
-      <stop stop-color="#3b526e"/><stop offset="1" stop-color="#151f2c"/>
+    <clipPath id="disk"><circle cx="1348" cy="369" r="202"/></clipPath>
+    <linearGradient id="orb" x2="1" y2="1">
+      <stop stop-color="#101525"/><stop offset="1" stop-color="#191a32"/>
     </linearGradient>
-    <linearGradient id="front" x1="0" y1="0" x2="1" y2=".65">
-      <stop stop-color="#121c28"/><stop offset=".6" stop-color="#25364a"/><stop offset="1" stop-color="#182535"/>
+    <linearGradient id="fold" x1=".1" y1=".1" x2=".78" y2=".97">
+      <stop stop-color="#14192e"/><stop offset=".48" stop-color="#41417b"/><stop offset=".66" stop-color="#555693"/><stop offset="1" stop-color="#171b31"/>
     </linearGradient>
-    <linearGradient id="edge"><stop stop-color="#8ca9ce" stop-opacity="0"/><stop offset=".55" stop-color="#a8c1e0" stop-opacity=".34"/><stop offset="1" stop-color="#a8c1e0" stop-opacity="0"/></linearGradient>
-    <mask id="crescent"><rect width="1920" height="1080" fill="white"/><circle cx="1420" cy="249" r="95" fill="black"/></mask>
+    <linearGradient id="foreground" x2=".46" y2="1">
+      <stop stop-color="#3d416f"/><stop offset=".48" stop-color="#232847"/><stop offset="1" stop-color="#171d30"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#8591ea" stop-opacity="0"/><stop offset=".63" stop-color="#a9b5ff" stop-opacity=".5"/><stop offset="1" stop-color="#a9b5ff" stop-opacity="0"/>
+    </linearGradient>
   </defs>
   <rect width="1920" height="1080" fill="url(#sky)"/>
-  <circle cx="1380" cy="283" r="360" fill="url(#halo)"/>
-  <circle cx="1380" cy="283" r="94" fill="#e1ebf8" mask="url(#crescent)"/>
-  <path d="M0 690 C260 650 399 435 650 420 S1040 674 1265 581 S1615 393 1920 488 V1080 H0Z" fill="url(#ridge)" opacity=".55"/>
-  <path d="M0 774 C260 805 430 586 690 561 S1030 759 1304 684 S1660 475 1920 611 V1080 H0Z" fill="url(#wave)"/>
-  <path d="M0 774 C260 805 430 586 690 561 S1030 759 1304 684 S1660 475 1920 611" fill="none" stroke="url(#edge)" stroke-width="2"/>
-  <path d="M0 875 C267 760 502 916 764 826 S1120 681 1370 779 S1725 927 1920 826 V1080 H0Z" fill="url(#front)"/>
-  <path d="M0 875 C267 760 502 916 764 826 S1120 681 1370 779 S1725 927 1920 826" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
-  <path d="M0 1000 C380 892 668 1052 1010 948 S1550 871 1920 981 V1080 H0Z" fill="#131c28" opacity=".8"/>
+  <ellipse cx="1360" cy="408" rx="560" ry="480" fill="url(#glow)"/>
+  <circle cx="1348" cy="369" r="248" fill="none" stroke="#afb7ff" stroke-opacity=".12"/>
+  <circle cx="1348" cy="369" r="202" fill="url(#rim)"/>
+  <circle cx="1338" cy="361" r="195" fill="url(#orb)" clip-path="url(#disk)"/>
+  <path d="M0 755C302 760 478 673 744 598C1090 499 1308 632 1516 620C1670 612 1802 534 1920 480V1080H0Z" fill="url(#fold)"/>
+  <path d="M0 755C302 760 478 673 744 598C1090 499 1308 632 1516 620C1670 612 1802 534 1920 480" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
+  <path d="M0 831C338 856 532 776 786 708C1055 636 1237 702 1451 738C1616 766 1761 725 1920 639V1080H0Z" fill="url(#foreground)"/>
+  <path d="M0 831C338 856 532 776 786 708C1055 636 1237 702 1451 738C1616 766 1761 725 1920 639" fill="none" stroke="url(#edge)" stroke-opacity=".55"/>
 </svg>

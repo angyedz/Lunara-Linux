@@ -2,7 +2,7 @@
 let panel = panels().find(p => p.location === "bottom") || panels()[0];
 if (!panel) panel = new Panel;
 panel.location = "bottom";
-panel.height = 48;
+panel.height = 44;
 panel.lengthMode = "fill";
 panel.alignment = "center";
 panel.hiding = "none";
