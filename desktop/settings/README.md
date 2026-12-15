@@ -16,8 +16,16 @@ See [product principles](../../docs/product-principles.md). The CI installs actu
 
 The refreshed application has grouped icon navigation, search, direct system color-scheme selection and a native About page using actual Linux/Qt hardware and OS information. Other advanced sections launch the discovered KDE modules; they are not yet embedded. The system filesystem figure is not total physical disk capacity. CI captures dark appearance, dark About and light About without changing host settings.
 
-### Matte interface refresh
+### Penumbra interface
 
-Settings uses the shared low-chroma Lunara palette, compact native navigation with a pinned About entry, and responsive hardware tiles using real backend values. Both themes remain readable without compositor blur. No Windows assets or new system operations are included.
+The compact sidebar keeps the selected section visible and pins About below the
+category list. Use Ctrl+F (the platform Find shortcut) to focus search, Enter to
+open its first matching category, or Escape to clear it. Tab moves between
+navigation and real controls. A focused control scrolls into view when needed.
 
-The floating layout adds a separate inset navigation surface, shared typography tokens, and lightweight two-layer elevation on glass cards. The system font family is retained; no proprietary fonts, blur shaders or compositor effects are required. Hardware and theme cards adapt to the available content width.
+Appearance starts with three compact representations of the actual palette
+choices. The indicator reflects the current KDE color scheme, and an unavailable
+scheme cannot be selected. Advanced controls retain native KDE launchers, now
+activated from the full row. About uses responsive tiles populated by the real
+backend. Both themes use the shared Lunara UI palette; no custom window
+decorations, proprietary assets, blur or compositor effects are required.

@@ -54,6 +54,15 @@ L.AppWindow {
     ]
     readonly property var allPages: groups.reduce((pages, group) => pages.concat(group.entries), [])
     readonly property var current: allPages.find(p=>p.id===page) || allPages[0]
+    readonly property var currentGroup: groups.find(g=>g.entries.some(p=>p.id===current.id))
+
+    Shortcut {
+        sequence: StandardKey.Find
+        onActivated: {
+            searchField.forceActiveFocus()
+            searchField.selectAll()
+        }
+    }
     function matches(p) {
         const q=query.trim().toLowerCase()
         return !q || (p.title+" "+p.description+" "+p.items.map(i=>i[1]+" "+i[2]).join(" ")).toLowerCase().includes(q)
@@ -61,6 +70,15 @@ L.AppWindow {
     function selectPage(id) {
         page=id
         if (contentScroll.contentItem) contentScroll.contentItem.contentY=0
+    }
+    function revealFocus(view, item) {
+        const flick=view.contentItem
+        if (!flick || !flick.contentItem || view.height<=0) return
+        const y=item.mapToItem(flick.contentItem,0,0).y
+        if (y<flick.contentY)
+            flick.contentY=Math.max(0,y-4)
+        else if (y+item.height>flick.contentY+view.height)
+            flick.contentY=Math.min(Math.max(0,view.contentHeight-view.height),y+item.height-view.height+4)
     }
 
     component NavEntry: ItemDelegate {
@@ -75,12 +93,14 @@ L.AppWindow {
         bottomPadding:4
         highlighted:window.page===modelData.id
         hoverEnabled:true
+        focusPolicy:Qt.StrongFocus
         onClicked:window.selectPage(modelData.id)
+        onVisualFocusChanged:if (visualFocus && modelData.id!=="about") window.revealFocus(navScroll,nav)
         Accessible.name:modelData.title
         background:Rectangle {
             radius:8
             color:nav.highlighted ? L.Theme.selectedSurface : nav.hovered ? L.Theme.hoverSurface : "transparent"
-            border.width:nav.visualFocus ? 1 : 0
+            border.width:nav.visualFocus ? 2 : 0
             border.color:L.Theme.accent
             Behavior on color { ColorAnimation { duration:120 } }
             Rectangle {
@@ -131,7 +151,6 @@ L.AppWindow {
         Layout.preferredWidth:0
         Layout.minimumHeight:106
         padding:18
-        glass:true
         ColumnLayout {
             width:parent.width
             spacing:8
@@ -174,52 +193,167 @@ L.AppWindow {
         color:L.Theme.border
         opacity:0.65
     }
-    component ModuleRow: L.SettingRow {
+    component PageHeading: ColumnLayout {
+        Layout.fillWidth:true
+        spacing:7
+        Label {
+            Layout.fillWidth:true
+            text:window.currentGroup.title
+            color:L.Theme.accent
+            font.pixelSize:L.Theme.captionSize
+            font.weight:Font.DemiBold
+            wrapMode:Text.Wrap
+        }
+        Label {
+            Layout.fillWidth:true
+            text:window.current.title
+            color:L.Theme.text
+            font.pixelSize:36
+            font.weight:Font.DemiBold
+            wrapMode:Text.Wrap
+            Accessible.role:Accessible.Heading
+        }
+        Label {
+            Layout.fillWidth:true
+            text:window.current.description
+            color:L.Theme.secondaryText
+            font.pixelSize:L.Theme.bodySize
+            wrapMode:Text.WordWrap
+        }
+    }
+    component ModuleRow: ItemDelegate {
         id: moduleRow
         property string moduleId
+        property string title
+        property string description
         readonly property bool available: settingsBackend.modules.includes(moduleId)
-        accessory:L.ActionButton {
-            text:moduleRow.available ? qsTr("Configure  ›") : qsTr("Unavailable")
-            enabled:moduleRow.available && !settingsBackend.loading
-            onClicked:settingsBackend.openModule(moduleRow.moduleId)
-            Accessible.name:qsTr("Configure %1").arg(moduleRow.title)
+        Layout.fillWidth:true
+        spacing:14
+        padding:12
+        implicitHeight:Math.max(58, implicitContentHeight+topPadding+bottomPadding)
+        enabled:available && !settingsBackend.loading
+        hoverEnabled:true
+        focusPolicy:Qt.StrongFocus
+        Accessible.name:title
+        Accessible.description:available ? description : qsTr("%1. Not available on this system.").arg(description)
+        onClicked:settingsBackend.openModule(moduleId)
+        onVisualFocusChanged:if (visualFocus) window.revealFocus(contentScroll,moduleRow)
+        background:Rectangle {
+            radius:7
+            color:moduleRow.down ? L.Theme.selectedSurface : moduleRow.hovered ? L.Theme.hoverSurface : "transparent"
+            border.width:moduleRow.visualFocus ? 2 : 0
+            border.color:L.Theme.accent
+        }
+        contentItem:RowLayout {
+            spacing:16
+            ColumnLayout {
+                Layout.fillWidth:true
+                Layout.minimumWidth:0
+                spacing:3
+                Label {
+                    Layout.fillWidth:true
+                    color:L.Theme.text
+                    text:moduleRow.title
+                    font.pixelSize:L.Theme.bodySize
+                    font.weight:Font.DemiBold
+                    wrapMode:Text.Wrap
+                }
+                Label {
+                    Layout.fillWidth:true
+                    color:L.Theme.secondaryText
+                    text:moduleRow.description
+                    font.pixelSize:L.Theme.captionSize
+                    wrapMode:Text.WordWrap
+                }
+            }
+            Label {
+                visible:!moduleRow.available
+                text:settingsBackend.loading ? qsTr("Checking…") : qsTr("Unavailable")
+                color:L.Theme.secondaryText
+                font.pixelSize:L.Theme.captionSize
+                Layout.maximumWidth:110
+                horizontalAlignment:Text.AlignRight
+                wrapMode:Text.Wrap
+            }
+            ShapeArrow {
+                visible:moduleRow.available
+                LayoutMirroring.enabled:Qt.application.layoutDirection===Qt.RightToLeft
+            }
+        }
+    }
+    component ShapeArrow: Item {
+        implicitWidth:14
+        implicitHeight:14
+        Canvas {
+            anchors.fill:parent
+            scale:parent.LayoutMirroring.enabled ? -1 : 1
+            readonly property color ink:L.Theme.secondaryText
+            onInkChanged:requestPaint()
+            onPaint: {
+                const ctx=getContext("2d")
+                ctx.clearRect(0,0,width,height)
+                ctx.beginPath()
+                ctx.moveTo(5,3)
+                ctx.lineTo(9,7)
+                ctx.lineTo(5,11)
+                ctx.strokeStyle=ink
+                ctx.lineWidth=1.5
+                ctx.lineCap="round"
+                ctx.lineJoin="round"
+                ctx.stroke()
+            }
         }
     }
     RowLayout {
         anchors.fill:parent
-        anchors.margins:12
-        spacing:12
-        Item {
+        spacing:0
+        Rectangle {
             Layout.fillHeight:true
-            Layout.preferredWidth:226
-            Layout.minimumWidth:206
-            Rectangle {
-                anchors.fill:parent
-                anchors.topMargin:3
-                anchors.bottomMargin:-3
-                radius:L.Theme.radius + 1
-                color:L.Theme.shadowNear
-            }
-            Rectangle {
-                anchors.fill:parent
-                radius:L.Theme.radius
-                color:L.Theme.sidebar
-                border.color:L.Theme.glassBorder
-            }
+            Layout.preferredWidth:window.width<880 ? 214 : 236
+            color:L.Theme.sidebar
             ColumnLayout {
                 anchors.fill:parent
-                anchors.margins:12
+                anchors.margins:16
                 spacing:12
                 RowLayout {
                     Layout.fillWidth:true
+                    Layout.topMargin:3
+                    Layout.bottomMargin:4
+                    spacing:10
                     Image { source:"qrc:/assets/logo.svg"; sourceSize.width:32; sourceSize.height:32; Layout.preferredWidth:32; Layout.preferredHeight:32 }
-                    Label { text:qsTr("Settings"); font.pixelSize:22; font.weight:Font.DemiBold; color:L.Theme.text }
+                    Label { Layout.fillWidth:true; text:qsTr("Settings"); font.pixelSize:21; font.weight:Font.DemiBold; color:L.Theme.text; elide:Text.ElideRight }
                 }
                 L.InputField {
+                    id:searchField
                     Layout.fillWidth:true
+                    leftPadding:34
                     placeholderText:qsTr("Search settings…")
                     onTextChanged:window.query=text
+                    onAccepted: {
+                        const result=window.allPages.find(p=>window.matches(p))
+                        if (text.trim() && result) window.selectPage(result.id)
+                    }
+                    Keys.onEscapePressed:clear()
                     Accessible.name:qsTr("Search settings")
+                    Item {
+                        anchors.left:parent.left
+                        anchors.leftMargin:12
+                        anchors.verticalCenter:parent.verticalCenter
+                        width:14
+                        height:14
+                        Rectangle {
+                            width:9; height:9; radius:5
+                            color:"transparent"
+                            border.color:L.Theme.secondaryText
+                            border.width:1
+                        }
+                        Rectangle {
+                            x:8; y:8; width:6; height:1
+                            transformOrigin:Item.Left
+                            rotation:45
+                            color:L.Theme.secondaryText
+                        }
+                    }
                 }
                 ScrollView {
                     id:navScroll
@@ -253,78 +387,128 @@ L.AppWindow {
                     id:aboutEntry
                     modelData:window.allPages.find(p=>p.id==="about")
                 }
-                Label { text:"Lunara Linux"; color:L.Theme.secondaryText; font.pixelSize:11 }
             }
         }
+        Rectangle { Layout.fillHeight:true; Layout.preferredWidth:1; color:L.Theme.border }
         ScrollView {
             id:contentScroll
             Layout.fillWidth:true
             Layout.fillHeight:true
             clip:true
             contentWidth:availableWidth
+            contentHeight:mainColumn.implicitHeight+2*mainColumn.y
             ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
             ColumnLayout {
-                x:16
-                y:14
-                width:Math.max(0, contentScroll.availableWidth-32)
-                spacing:14
-                L.SectionHeading { Layout.fillWidth:true; title:window.current.title; description:window.current.description }
+                id:mainColumn
+                x:(contentScroll.availableWidth-width)/2
+                y:window.height<620 ? 20 : 32
+                width:Math.max(0, Math.min(865,contentScroll.availableWidth-(window.width<880 ? 40 : 64)))
+                spacing:20
+                PageHeading {}
                 L.Card {
-                    glass:true
                     Layout.fillWidth:true
                     visible:window.page==="appearance"
+                    padding:16
                     ColumnLayout {
                         width:parent.width
-                        spacing:14
-                        Label { text:qsTr("System colors"); color:L.Theme.text; font.pixelSize:L.Theme.sectionSize; font.weight:Font.DemiBold }
+                        spacing:12
+                        ColumnLayout {
+                            Layout.fillWidth:true
+                            spacing:3
+                            Label { Layout.fillWidth:true; text:qsTr("System colors"); color:L.Theme.text; font.pixelSize:L.Theme.sectionSize; font.weight:Font.DemiBold; wrapMode:Text.Wrap }
+                            Label {
+                                Layout.fillWidth:true
+                                text:settingsBackend.applying ? qsTr("Applying system colors…") : qsTr("Changes the desktop and applications that follow the system palette.")
+                                color:L.Theme.secondaryText
+                                font.pixelSize:L.Theme.captionSize
+                                wrapMode:Text.WordWrap
+                            }
+                        }
                         GridLayout {
                             Layout.fillWidth:true
-                            columns:width>=420 ? 3 : 1
-                            columnSpacing:12
-                            rowSpacing:12
+                            columns:width>=420 ? 3 : width>=275 ? 2 : 1
+                            columnSpacing:10
+                            rowSpacing:10
                             Repeater {
-                                model:[{id:"LunaraDark",name:"Lunara",bg:"#171b27",surface:"#303b58",fg:"#eef2ff",accent:"#adbaff"},{id:"BreezeLight",name:qsTr("Light"),bg:"#eff0f1",surface:"#fff",fg:"#232629",accent:"#3daee9"},{id:"BreezeDark",name:qsTr("Dark"),bg:"#232629",surface:"#35393e",fg:"#eff0f1",accent:"#3daee9"}]
+                                model:[
+                                    {id:"LunaraDark",name:"Lunara",bg:"#171b27",surface:"#222838",fg:"#eef2ff",accent:"#adbaff"},
+                                    {id:"BreezeLight",name:qsTr("Light"),bg:"#eff0f1",surface:"#ffffff",fg:"#232629",accent:"#3daee9"},
+                                    {id:"BreezeDark",name:qsTr("Dark"),bg:"#232629",surface:"#31363b",fg:"#eff0f1",accent:"#3daee9"}]
                                 ItemDelegate {
                                     id:schemeCard
                                     required property var modelData
+                                    readonly property color previewInk:modelData.fg
                                     Layout.fillWidth:true
                                     Layout.preferredWidth:0
-                                    implicitHeight:108
-                                    enabled:settingsBackend.schemes.includes(modelData.id)&&!settingsBackend.applying
+                                    padding:7
+                                    implicitHeight:implicitContentHeight+topPadding+bottomPadding
+                                    enabled:settingsBackend.schemes.includes(modelData.id) && !settingsBackend.applying
                                     highlighted:settingsBackend.currentScheme===modelData.id
+                                    hoverEnabled:true
+                                    focusPolicy:Qt.StrongFocus
                                     Accessible.name:qsTr("Apply %1 system colors").arg(modelData.name)
+                                    Accessible.description:highlighted ? qsTr("Current system colors") : ""
                                     onClicked:settingsBackend.applyScheme(modelData.id)
-                                    background:Rectangle { radius:10; color:L.Theme.glassField; border.width:schemeCard.visualFocus||schemeCard.highlighted?2:1; border.color:schemeCard.visualFocus||schemeCard.highlighted?L.Theme.accent:schemeCard.hovered?L.Theme.selectedBorder:L.Theme.glassBorder }
+                                    onVisualFocusChanged:if (visualFocus) window.revealFocus(contentScroll,schemeCard)
+                                    background:Rectangle {
+                                        radius:8
+                                        color:schemeCard.down ? L.Theme.hoverSurface : schemeCard.highlighted ? L.Theme.selectedSurface : L.Theme.field
+                                        border.width:schemeCard.visualFocus ? 2 : 1
+                                        border.color:schemeCard.visualFocus || schemeCard.highlighted ? L.Theme.accent : schemeCard.hovered ? L.Theme.selectedBorder : L.Theme.border
+                                    }
                                     contentItem:ColumnLayout {
                                         spacing:6
                                         Rectangle {
                                             Layout.fillWidth:true
-                                            Layout.preferredHeight:66
-                                            radius:6
+                                            Layout.preferredHeight:59
+                                            radius:5
                                             color:schemeCard.modelData.bg
-                                            border.color:L.Theme.border
+                                            border.color:Qt.rgba(schemeCard.previewInk.r,schemeCard.previewInk.g,schemeCard.previewInk.b,0.12)
                                             Rectangle {
                                                 anchors.centerIn:parent
-                                                width:parent.width*.76
-                                                height:parent.height*.68
+                                                width:parent.width*0.73
+                                                height:39
                                                 radius:4
                                                 color:schemeCard.modelData.surface
-                                                Rectangle { x:7; y:8; width:parent.width*.66; height:4; radius:2; color:schemeCard.modelData.fg; opacity:.8 }
-                                                Rectangle { x:7; y:19; width:parent.width*.45; height:3; radius:1; color:schemeCard.modelData.fg; opacity:.45 }
-                                                Rectangle { anchors.right:parent.right; anchors.bottom:parent.bottom; anchors.margins:6; width:26; height:10; radius:3; color:schemeCard.modelData.accent }
+                                                border.color:Qt.rgba(schemeCard.previewInk.r,schemeCard.previewInk.g,schemeCard.previewInk.b,0.16)
+                                                Rectangle {
+                                                    x:7; y:7; width:parent.width-14; height:1
+                                                    color:schemeCard.modelData.fg
+                                                    opacity:0.22
+                                                }
+                                                Rectangle { x:7; y:15; width:parent.width*0.52; height:3; radius:1; color:schemeCard.modelData.fg; opacity:0.82 }
+                                                Rectangle { x:7; y:23; width:parent.width*0.32; height:2; radius:1; color:schemeCard.modelData.fg; opacity:0.40 }
+                                                Rectangle { anchors.right:parent.right; anchors.bottom:parent.bottom; anchors.margins:5; width:parent.width*0.23; height:7; radius:2; color:schemeCard.modelData.accent }
                                             }
                                         }
-                                        Label { Layout.fillWidth:true; text:schemeCard.modelData.name; horizontalAlignment:Text.AlignHCenter; color:L.Theme.text }
+                                        RowLayout {
+                                            Layout.fillWidth:true
+                                            Layout.leftMargin:3
+                                            Layout.rightMargin:3
+                                            Label {
+                                                Layout.fillWidth:true
+                                                text:schemeCard.modelData.name
+                                                color:L.Theme.text
+                                                font.pixelSize:L.Theme.captionSize
+                                                font.weight:schemeCard.highlighted ? Font.DemiBold : Font.Normal
+                                                elide:Text.ElideRight
+                                            }
+                                            Rectangle {
+                                                visible:schemeCard.highlighted
+                                                Layout.preferredWidth:8
+                                                Layout.preferredHeight:8
+                                                radius:4
+                                                color:L.Theme.accent
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                         Label { Layout.fillWidth:true; visible:settingsBackend.appearanceError.length>0; text:settingsBackend.appearanceError; color:L.Theme.secondaryText; wrapMode:Text.WordWrap }
-                        Label { Layout.fillWidth:true; text:settingsBackend.applying?qsTr("Applying system colors…"):qsTr("Applies to the desktop and palette-aware applications."); color:L.Theme.secondaryText; wrapMode:Text.WordWrap }
                     }
                 }
                 L.Card {
-                    glass:true
                     Layout.fillWidth:true
                     visible:window.page==="about"
                     padding:24
@@ -342,7 +526,6 @@ L.AppWindow {
                     }
                 }
                 L.Card {
-                    glass:true
                     Layout.fillWidth:true
                     visible:window.page==="about"
                     padding:18
@@ -375,22 +558,34 @@ L.AppWindow {
                     InfoTile { label:qsTr("Architecture"); value:settingsBackend.architecture; iconName:"workspace" }
                     InfoTile { label:qsTr("Graphics session"); value:settingsBackend.sessionType; iconName:"display" }
                 }
-                L.Card {
-                    glass:true
+                ColumnLayout {
                     Layout.fillWidth:true
                     visible:window.current.items.length>0
-                    ColumnLayout {
-                        width:parent.width
-                        spacing:10
-                        Label { text:window.page==="appearance"?qsTr("More appearance options"):qsTr("Configuration"); color:L.Theme.text; font.pixelSize:L.Theme.sectionSize; font.weight:Font.DemiBold }
-                        Repeater {
-                            model:window.current.items
-                            ColumnLayout {
-                                required property var modelData
-                                required property int index
-                                Layout.fillWidth:true
-                                ThinLine { visible:parent.index>0 }
-                                ModuleRow { Layout.fillWidth:true; moduleId:modelData[0]; title:modelData[1]; description:modelData[2] }
+                    spacing:9
+                    Label {
+                        Layout.fillWidth:true
+                        text:window.page==="appearance" ? qsTr("Desktop appearance") : qsTr("Configuration")
+                        color:L.Theme.text
+                        font.pixelSize:L.Theme.sectionSize
+                        font.weight:Font.DemiBold
+                        wrapMode:Text.Wrap
+                    }
+                    L.Card {
+                        Layout.fillWidth:true
+                        padding:4
+                        ColumnLayout {
+                            width:parent.width
+                            spacing:0
+                            Repeater {
+                                model:window.current.items
+                                ColumnLayout {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth:true
+                                    spacing:0
+                                    ThinLine { visible:parent.index>0; Layout.leftMargin:12; Layout.rightMargin:12 }
+                                    ModuleRow { moduleId:modelData[0]; title:modelData[1]; description:modelData[2] }
+                                }
                             }
                         }
                     }

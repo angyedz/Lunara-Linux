@@ -30,6 +30,18 @@ def verify_frame(data, offset, expected_size, hotspot, *, pointer=False):
             light += alpha >= 240 and min(r, g, b) >= 210
         if not (transparent > w * h // 3 and dark >= w * h // 25 and light >= w * h // 45):
             raise ValueError(f"arrow missing transparency, black fill or white outline at {expected_size}px")
+        # Check the long left edge of the body, above the notch and stem.
+        # Allow one pixel of antialiasing so this works at all three sizes.
+        left = []
+        for row in range(h * 3 // 10, h * 6 // 10):
+            dark_x = [
+                x for x, pixel in enumerate(pixels[row*w:(row+1)*w])
+                if pixel >> 24 >= 240 and max((pixel >> 16) & 255, (pixel >> 8) & 255, pixel & 255) <= 35
+            ]
+            if dark_x:
+                left.append(dark_x[0])
+        if len(left) < h // 5 or max(left) - min(left) > 1:
+            raise ValueError(f"arrow body does not have a vertical left edge at {expected_size}px")
 
 
 def verify(theme):
