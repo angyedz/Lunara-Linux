@@ -56,6 +56,28 @@ def installed(package):
     return result.returncode == 0 and result.stdout == "installed"
 
 
+class InstallDisplay:
+    """Style only the interactive APT install, not pipes or the module API."""
+    def __init__(self):
+        self.interactive = sys.stdin.isatty() and sys.stdout.isatty()
+        self.color = self.interactive and os.environ.get("TERM", "") not in ("", "dumb") \
+                     and "NO_COLOR" not in os.environ
+
+    def phase(self, title):
+        if self.interactive:
+            marker = "\033[1;36m::\033[0m" if self.color else "::"
+            print(f"{marker} {title}", flush=True)
+
+    def format_apt(self, args):
+        if not self.interactive:
+            return args
+        # APT still shows the real package list, asks once, and tracks dpkg.
+        # Avoid TTY progress escapes when color is explicitly disabled.
+        features = ["-o", "Dpkg::Progress-Fancy=" + ("1" if self.color else "0"),
+                    "-o", "APT::Color=" + ("1" if self.color else "0")]
+        return args[:1] + features + args[1:]
+
+
 def apt_apply(args, local_deb=None):
     local = Path(__file__).with_name("runtime.py")
     if not local.is_file():
@@ -64,15 +86,23 @@ def apt_apply(args, local_deb=None):
         sys.path.insert(0, str(local.parent))
     import runtime
     from apt_guard import check_plan
+    install = "install" in args[1:args.index("--")] if "--" in args else False
+    display = InstallDisplay() if install and "--only-upgrade" not in args else None
     store = runtime.Store()
     try:
         with store.lock():
+            if display:
+                display.phase("Preparing package transaction")
             if local_deb is not None:
                 from local_deb import prepare
                 args = prepare(args, store.entries(), local_deb)
             else:
                 check_plan(args, store.entries())
-            run(args)
+            if display:
+                display.phase("Package changes")
+            run(display.format_apt(args) if display else args)
+            if display:
+                display.phase("Transaction complete")
     except runtime.Error as exc:
         raise Error(str(exc)) from exc
 
@@ -285,6 +315,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except KeyboardInterrupt:
+        print("\nlpkg: cancelled", file=sys.stderr)
+        sys.exit(130)
     except (Error, OSError, ValueError, subprocess.CalledProcessError) as exc:
         print("lpkg:", exc, file=sys.stderr)
         sys.exit(1)

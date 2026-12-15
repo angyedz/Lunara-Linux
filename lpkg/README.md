@@ -26,6 +26,16 @@ APT operations do not rebuild or replace .lmod bundles. LMR checks presence and
 optional declared version bounds, not ABI compatibility. Native APT remains
 available independently; Ubuntu security updates do not depend on an LMR release.
 
+## Terminal installs
+
+In a terminal, `lpkg install` and `lpkg profile install` use short `::`
+sections and APT's real package summary, confirmation and dpkg progress.
+This also applies to an explicit local `.deb`. `-y` still delegates
+confirmation policy to APT; no second prompt is added. `NO_COLOR` and
+`TERM=dumb` disable color and fancy progress. Pipes and logs keep the
+regular APT output, without decorative sections. No output mode changes
+module compatibility, local archive verification or package ownership.
+
 ## Installing and updating lpkg itself
 
 New ISO builds install `lunara-lpkg` through dpkg. Build a local package with
