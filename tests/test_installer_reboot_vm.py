@@ -231,6 +231,19 @@ class InstallerRebootHarnessTests(unittest.TestCase):
                 self.assertEqual(variables.read_text(), "vars template")
                 self.assertEqual(iso.read_bytes(), b"iso fixture bytes")
                 self.assertTrue((output / "installer-live-serial.log").is_file())
+                stages = [json.loads(row) for row in (output / VM.STAGES).read_text().splitlines()]
+                self.assertEqual(stages[0], {"schema": 1, "stage": "iso-digest-verified",
+                                              "iso_sha256": sha256, "iso_size_bytes": iso.stat().st_size})
+                expected = ["iso-digest-verified"]
+                if scenario not in ("blank", "refused"):
+                    expected += ["live-write-verified", "disk-only-boot-requested"]
+                    self.assertTrue(stages[1]["disk_changed"])
+                    self.assertFalse(stages[2]["iso_attached"])
+                    self.assertEqual(stages[2]["firmware_variables"], "reused-from-install")
+                if scenario == "success":
+                    expected.append("installed-login-verified")
+                    self.assertFalse(stages[3]["bootloader_identity_verified"])
+                self.assertEqual([row["stage"] for row in stages], expected)
                 if scenario == "success":
                     report = json.loads((output / VM.REPORT).read_text())
                     self.assertEqual(report["schema"], 2)
