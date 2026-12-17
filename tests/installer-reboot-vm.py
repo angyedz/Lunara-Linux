@@ -37,6 +37,7 @@ SERIAL_LIMIT = 8 * 1024**2
 INSTALL_TIMEOUT = 1200
 BOOT_TIMEOUT = 480
 REPORT = "installer-reboot.json"
+STAGES = "installer-reboot-stages.jsonl"
 
 
 def raw_node(name, path, read_only=False):
@@ -298,6 +299,13 @@ def boot(command, logfile, *, live, timeout, pass_fds=(), greeter_qmp=None):
     require_marker(logfile.read_text(encoding="utf-8", errors="replace"), live=live)
 
 
+def record_stage(directory, stage, **details):
+    """Preserve completed milestones even when a later boot fails."""
+    row = {"schema": 1, "stage": stage, **details}
+    with (directory / STAGES).open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(row, sort_keys=True) + "\n")
+
+
 def run(iso, output, expected_sha256):
     if os.geteuid() == 0:
         raise ValueError("run the development-only QEMU test without sudo")
@@ -312,17 +320,24 @@ def run(iso, output, expected_sha256):
         create_sparse_disk(reference)
         shutil.copyfile(VARS, variables)
         output.mkdir(parents=True, exist_ok=False)
+        record_stage(output, "iso-digest-verified", iso_sha256=sha256, iso_size_bytes=size)
         live_log = output / "installer-live-serial.log"
         installed_log = output / "installer-installed-serial.log"
         print(f"Booting test-only installer ISO; serial log: {live_log}", flush=True)
         boot(vm_command(disk, variables, iso_fd=media), live_log, live=True,
              timeout=INSTALL_TIMEOUT, pass_fds=(media,))
         check_written_disk(disk, reference)
+        record_stage(output, "live-write-verified", guest_marker=LIVE_OK, disk_changed=True)
         print(f"Booting written disk without the ISO; serial log: {installed_log}", flush=True)
         qmp = root / "greeter.sock"
-        boot(vm_command(disk, variables, greeter_qmp=qmp), installed_log, live=False,
+        command = vm_command(disk, variables, greeter_qmp=qmp)
+        record_stage(output, "disk-only-boot-requested", iso_attached=False,
+                     firmware_variables="reused-from-install")
+        boot(command, installed_log, live=False,
              timeout=BOOT_TIMEOUT, greeter_qmp=qmp)
         check_written_disk(disk, reference)
+        record_stage(output, "installed-login-verified", guest_marker=INSTALLED_OK,
+                     greeter_marker=GREETER_READY, bootloader_identity_verified=False)
 
     report = {
         "schema": 2,
