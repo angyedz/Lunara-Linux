@@ -68,6 +68,10 @@ main() {
             echo LUNARA_DESKTOP_FAILED
             exit 1
         fi
+        if [[ "$(cat "$CACHE/lunara-appearance-ready" 2>/dev/null || true)" != "dark-light-dark" ]]; then
+            fail_preview appearance 2
+        fi
+        echo LUNARA_APPEARANCE_PORTAL_OK dark-light-dark
         echo LUNARA_DESKTOP_READY
     else
         fail_preview desktop-ready "$?"

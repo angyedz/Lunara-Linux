@@ -4,7 +4,7 @@ set -euo pipefail
 mkdir -p "$HOME/.cache"
 exec >"$HOME/.cache/lunara-session-preview.log" 2>&1
 trap 'status=$?; if ((status != 0)); then echo "Session check failed: $status"; touch "$HOME/.cache/lunara-preview-failed"; fi' EXIT
-rm -f "$HOME/.cache"/lunara-{desktop-ready,settings-ready,preview-failed}
+rm -f "$HOME/.cache"/lunara-{desktop-ready,settings-ready,preview-failed,appearance-ready}
 # Wait for the actual window manager and Plasma desktop, not merely SDDM.
 for attempt in {1..90}; do
     if pgrep -u "$UID" -x kwin_x11 >/dev/null &&
@@ -47,6 +47,7 @@ fi
 # Test both native preference changes through the real session services; our
 # test restores the initial Dark palette before rendering the Desktop shots.
 /usr/lib/lunara/verify-appearance
+printf 'dark-light-dark\n' > "$HOME/.cache/lunara-appearance-ready"
 # Confirm each bundled application renders a real X11 window before the desktop capture.
 for app in task-manager update; do
     QT_QUICK_BACKEND=software "lunara-$app" --theme system >"$HOME/.cache/lunara-$app-preview.log" 2>&1 &

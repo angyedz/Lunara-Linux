@@ -94,6 +94,40 @@ def capture_menu(qmp, destination, words, required):
     raise RuntimeError(f"No visible menu verified in {destination.name}")
 
 
+def menu_word_position(image, word):
+    env = dict(os.environ, OMP_THREAD_LIMIT="1", OMP_NUM_THREADS="1")
+    tsv = subprocess.run(
+        ["tesseract", str(image), "stdout", "--psm", "11", "tsv"],
+        check=True, capture_output=True, text=True, timeout=8, env=env).stdout
+    matches = []
+    for line in tsv.splitlines():
+        fields = line.split("\t")
+        if len(fields) == 12 and fields[0] == "5" and fields[11].casefold() == word.casefold():
+            x, y, w, h = map(int, fields[6:10])
+            matches.append((x + w // 2, y + h // 2))
+    if len(matches) != 1:
+        raise RuntimeError(f"Expected one visible matching command {word!r}, found {len(matches)}")
+    return matches[0]
+
+
+def activate_visible_menu_word(qmp, image, word):
+    x, y = menu_word_position(image, word)
+    with Image.open(image) as framebuffer:
+        width, height = framebuffer.size
+    events = [{"type": "abs", "data": {"axis": axis, "value": pos * 32767 // (size - 1)}}
+              for axis, pos, size in (("x", x, width), ("y", y, height))]
+    mouse = lambda down: {"type": "btn", "data": {"button": "left", "down": down}}
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(10)
+        connection.connect(str(qmp))
+        with connection.makefile("rwb", buffering=0) as stream:
+            if "QMP" not in json.loads(stream.readline()):
+                raise RuntimeError("Expected QMP greeting for pointer input")
+            command(stream, "qmp_capabilities")
+            command(stream, "input-send-event", {"events": events + [mouse(True)]})
+            command(stream, "input-send-event", {"events": [mouse(False)]})
+
+
 def assert_visible_changes(desktop, settings):
     with Image.open(desktop) as a, Image.open(settings) as b:
         a, b = a.convert("RGB"), b.convert("RGB")
@@ -143,6 +177,7 @@ def main():
             "-qmp", f"unix:{qmp},server=on,wait=off",
             "-chardev", f"socket,id=preview,path={control},server=on,wait=off",
             "-device", "virtio-serial-pci",
+            "-device", "usb-tablet", "-usb",
             "-device", "virtserialport,chardev=preview,name=org.lunara.preview",
             "-no-reboot", "-boot", "order=d", "-cdrom", str(iso),
             "-nic", "user,model=virtio-net-pci",
@@ -164,6 +199,9 @@ def main():
                         phase = "opening Settings" if desktop_captured else "preparing the desktop"
                         raise RuntimeError(f"Guest preview failed while {phase}; see serial.log")
                     if not desktop_captured and b"LUNARA_DESKTOP_READY" in serial:
+                        if b"LUNARA_APPEARANCE_PORTAL_OK dark-light-dark" not in serial:
+                            raise RuntimeError("Guest did not verify both Settings portal/GTK transitions")
+                        print("Verified GTK and Settings portal dark/light transitions in the guest", flush=True)
                         if panel_attempt_deadline is None:
                             panel_attempt_deadline = time.monotonic() + 40
                         capture(qmp, output / "desktop.png")
@@ -204,8 +242,16 @@ def main():
                             send_shortcut(qmp, "shift", "f10")
                             capture_menu(qmp, output / "edit-menu.png",
                                          ("copy", "paste", "select all"), 3)
+                            # Move the insertion point past the initial word, then
+                            # invoke Paste through its visible menu command (not
+                            # a shortcut). The typed field must contain both copies.
                             send_shortcut(qmp, "esc")
-                            print("Captured real KWin window menu and Lunara field menu", flush=True)
+                            send_shortcut(qmp, "end")
+                            send_shortcut(qmp, "shift", "f10")
+                            capture_menu(qmp, output / "paste-menu.png", ("paste", "select all"), 2)
+                            activate_visible_menu_word(qmp, output / "paste-menu.png", "Paste")
+                            capture_menu(qmp, output / "paste-result.png", ("appapp",), 1)
+                            print("Verified KWin menu and clicked Settings Paste command", flush=True)
                         return
                     time.sleep(2)
                 raise RuntimeError("Desktop readiness timed out")
