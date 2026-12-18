@@ -14,6 +14,8 @@ import sys
 PRODUCT = "Lunara CI Install Test"
 TOKEN = "lunara.installer=calamares-test"
 PAYLOAD = Path("/cdrom/lunara-installer")
+DISK_BYTES = 16 * 1024**3
+NET = Path("/sys/class/net")
 MAX_META = 16 * 1024
 MAX_IMAGE = 8 * 1024**3
 
@@ -51,6 +53,11 @@ def check_vm():
     ) == "overlay", "root is not the expected Casper live overlay")
 
 
+def check_offline():
+    interfaces = {entry.name for entry in NET.iterdir()}
+    require(interfaces == {"lo"}, "expected no network interface except loopback")
+
+
 def check_blank():
     subprocess.check_call(["/usr/bin/udevadm", "settle", "--timeout=15"], timeout=20)
     node = Path(TARGET).lstat()
@@ -63,6 +70,7 @@ def check_blank():
         "--output", "NAME,PATH,TYPE,SIZE,RO,RM,MOUNTPOINTS,FSTYPE,PTTYPE",
     ]))
     size = preflight.inspect_disk(inventory, preflight.read(sysname + "/serial"))
+    require(size == DISK_BYTES, "expected the exact 16 GiB disposable test disk")
     probe = subprocess.run(
         ["/usr/sbin/blkid", "-p", "-o", "export", TARGET], text=True,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15, check=False,
@@ -131,6 +139,7 @@ def verify_payload(directory, owner=0):
 
 def admission():
     check_vm()
+    check_offline()
     check_media()
     payload = verify_payload(PAYLOAD)
     # With a potentially long payload hash complete, check disk eligibility last.
