@@ -65,6 +65,36 @@ class InstallerWriteGateTests(unittest.TestCase):
                 gate.check_blank()
             probe.assert_not_called()
 
+    def test_offline_gate_rejects_network_and_missing_loopback_before_media(self):
+        for names in (["lo", "eth0"], []):
+            with self.subTest(interfaces=names), patch.object(gate, "check_vm"), \
+                    patch.object(gate.Path, "iterdir", return_value=[
+                        Path(name) for name in names
+                    ]), patch.object(gate, "check_media") as media, \
+                    patch.object(gate, "check_blank") as disk:
+                with self.assertRaisesRegex(gate.preflight.Refused, "except loopback"):
+                    gate.admission()
+                media.assert_not_called()
+                disk.assert_not_called()
+        with patch.object(gate.Path, "iterdir", return_value=[Path("lo")]):
+            gate.check_offline()
+
+    def test_nonfixture_capacity_refuses_before_raw_signature_probe(self):
+        dev = SimpleNamespace(st_mode=stat.S_IFBLK, st_rdev=os.makedev(253, 0))
+        for size in (12 * 1024**3, gate.DISK_BYTES - 1, gate.DISK_BYTES + 1):
+            disk = {"type": "disk", "path": "/dev/vda", "size": size, "rm": False,
+                    "ro": False, "fstype": None, "pttype": None, "mountpoints": [None]}
+            with self.subTest(size=size), patch.object(gate.subprocess, "check_call"), \
+                    patch.object(gate.Path, "lstat", return_value=dev), \
+                    patch.object(gate.preflight, "read",
+                                 side_effect=["253:0", "lunara-install-ci"]), \
+                    patch.object(gate, "checked_output",
+                                 return_value=json.dumps({"blockdevices": [disk]})), \
+                    patch.object(gate.subprocess, "run") as probe:
+                with self.assertRaisesRegex(gate.preflight.Refused, "exact 16 GiB"):
+                    gate.check_blank()
+                probe.assert_not_called()
+
     def test_existing_signature_refuses_on_exact_fixture(self):
         dev = SimpleNamespace(st_mode=stat.S_IFBLK, st_rdev=os.makedev(253, 0))
         disk = {"type": "disk", "path": "/dev/vda", "size": 16 * 1024**3, "rm": False,
