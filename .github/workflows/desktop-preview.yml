@@ -142,6 +142,7 @@ jobs:
             dist/preview/settings.png
             dist/preview/window-menu.png
             dist/preview/edit-menu.png
+            dist/preview/paste-result.png
           if-no-files-found: error
           retention-days: 7
       - name: Upload diagnostics
@@ -156,6 +157,7 @@ jobs:
             dist/preview/settings.png
             dist/preview/window-menu.png
             dist/preview/edit-menu.png
+            dist/preview/paste-result.png
           if-no-files-found: ignore
           retention-days: 7
 

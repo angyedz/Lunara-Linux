@@ -1,5 +1,6 @@
 """Capture the actual QEMU framebuffer after the guest's X11 desktop is ready."""
 from contextlib import ExitStack
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageOps
 
 import desktop_benchmark as benchmark
 
@@ -92,6 +93,46 @@ def capture_menu(qmp, destination, words, required):
             return
         time.sleep(.5)
     raise RuntimeError(f"No visible menu verified in {destination.name}")
+
+
+def read_search_field(frame):
+    # This preview pins the Settings geometry and uses the dark palette.
+    # OCR the entire text area (not the icon or border) so extra words fail.
+    with Image.open(frame) as image:
+        if image.size != (1280, 800):
+            raise RuntimeError(f"Unexpected Settings framebuffer size: {image.size}")
+        field = image.crop((155, 108, 322, 131)).convert("L")
+    field = ImageOps.autocontrast(ImageOps.invert(field))
+    field = field.resize((field.width * 4, field.height * 4), Image.Resampling.LANCZOS)
+    field = ImageOps.expand(field, border=20, fill=255)
+    env = dict(os.environ, OMP_THREAD_LIMIT="1", OMP_NUM_THREADS="1")
+    text = subprocess.run(
+        ["tesseract", "stdin", "stdout", "--psm", "7", "-l", "eng"],
+        input=png_bytes(field), check=True, capture_output=True, timeout=8, env=env,
+    ).stdout.decode("utf-8").strip()
+    # The blinking caret sometimes appears as a final vertical bar.
+    return text.removesuffix("|").rstrip()
+
+
+def png_bytes(image):
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def capture_pasted_search(qmp, destination):
+    deadline = time.monotonic() + 24
+    last = ""
+    while time.monotonic() < deadline:
+        capture(qmp, destination)
+        try:
+            last = read_search_field(destination)
+        except subprocess.TimeoutExpired:
+            continue
+        if last == "appapp":
+            return
+        time.sleep(.5)
+    raise RuntimeError(f"Settings Paste did not show 'appapp'; last OCR result: {last!r}")
 
 
 def menu_word_position(image, word):
@@ -250,7 +291,7 @@ def main():
                             send_shortcut(qmp, "shift", "f10")
                             capture_menu(qmp, output / "paste-menu.png", ("paste", "select all"), 2)
                             activate_visible_menu_word(qmp, output / "paste-menu.png", "Paste")
-                            capture_menu(qmp, output / "paste-result.png", ("appapp",), 1)
+                            capture_pasted_search(qmp, output / "paste-result.png")
                             print("Verified KWin menu and clicked Settings Paste command", flush=True)
                         return
                     time.sleep(2)
