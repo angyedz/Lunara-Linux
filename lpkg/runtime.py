@@ -563,6 +563,7 @@ def main():
         imp = sub.add_parser(action, help=action + " a reviewed local .lmod ZIP bundle")
         imp.add_argument("bundle", type=Path)
         imp.add_argument("--trust-code", action="store_true", required=True)
+        imp.add_argument("--expect-sha256", metavar="DIGEST", help="use only the bytes matching a reviewed SHA-256")
         imp.add_argument("--trust-root", action="store_true")
         imp.add_argument("--allow-network", action="store_true")
     rollback = sub.add_parser("rollback")
@@ -612,7 +613,13 @@ def main():
     if args.action in ("install", "upgrade"):
         require_root()
         operation = store.install if args.action == "install" else store.upgrade
-        obj = operation(args.bundle, args.trust_root, args.allow_network)
+        if args.expect_sha256 is not None:
+            sys.modules.setdefault("runtime", sys.modules[__name__])
+            from module_review import reviewed_snapshot
+            with reviewed_snapshot(args.bundle, args.expect_sha256) as copy:
+                obj = operation(copy, args.trust_root, args.allow_network)
+        else:
+            obj = operation(args.bundle, args.trust_root, args.allow_network)
         print(obj["id"], obj["version"], args.action + " complete; disabled and stopped")
         return
     obj = store.get(args.id)

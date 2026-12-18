@@ -1,9 +1,11 @@
 """Offline inspection, never authorization or execution of a local LMR bundle."""
+from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import PurePosixPath
 import stat
+import tempfile
 from zipfile import BadZipFile, LargeZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 import zlib
 
@@ -44,6 +46,34 @@ def fingerprint(stream):
         digest.update(chunk)
     stream.seek(0)
     return digest.hexdigest()
+
+
+@contextmanager
+def reviewed_snapshot(path, expected):
+    """Use only the hashed private copy; never reopen the user's bundle for install."""
+    if not isinstance(expected, str) or len(expected) != 64 or any(
+            ch not in "0123456789abcdefABCDEF" for ch in expected):
+        raise runtime.Error("--expect-sha256 requires exactly 64 hexadecimal digits")
+    fd = os.open(path, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        initial = os.fstat(fd)
+        runtime.check(stat.S_ISREG(initial.st_mode),
+                      "pinned import requires a regular, non-symlink bundle")
+        runtime.check(initial.st_size <= MAX_ARCHIVE, "pinned import bundle exceeds 80 MiB")
+        with open(f"/proc/self/fd/{fd}", "rb") as source, tempfile.TemporaryFile() as copy:
+            digest = hashlib.sha256()
+            size = 0
+            while chunk := source.read(CHUNK):
+                size += len(chunk)
+                runtime.check(size <= MAX_ARCHIVE, "pinned import bundle exceeds 80 MiB")
+                digest.update(chunk)
+                copy.write(chunk)
+            runtime.check(digest.hexdigest() == expected.lower(),
+                          "bundle SHA-256 differs from the reviewed digest; review the file again")
+            copy.seek(0)
+            yield copy
+    finally:
+        os.close(fd)
 
 
 def read_archive(stream):

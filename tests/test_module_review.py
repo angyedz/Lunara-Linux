@@ -113,6 +113,65 @@ class ModuleReviewTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("regular, non-symlink", result.stderr)
 
+    def install_cli(self, path, digest, store, operation="install", *flags):
+        argv = ["lpkg module", operation, str(path), "--trust-code", "--expect-sha256", digest, *flags]
+        with patch.object(sys, "argv", argv), patch.object(runtime, "require_root"), patch.object(
+            runtime, "Store", return_value=store
+        ), patch.object(runtime, "ctl", side_effect=AssertionError("unexpected service operation")), patch(
+            "builtins.print"
+        ) as output:
+            runtime.main()
+            return output.call_args.args
+
+    def test_digest_is_bound_to_the_private_file_passed_to_the_real_installer(self):
+        path = self.archive({"packages": []})
+        reviewed = json.loads(self.cli(path, "--json").stdout)
+        original = path.read_bytes()
+        store = runtime.Store(self.work / "modules", self.work / "unit-files")
+        install = store.install
+
+        def change_path_before_unpack(snapshot, *flags):
+            self.archive({"name": "Replaced after digest", "packages": []})
+            self.assertNotEqual(path.read_bytes(), original)
+            return install(snapshot, *flags)
+
+        with patch.object(store, "install", side_effect=change_path_before_unpack):
+            result = self.install_cli(path, reviewed["sha256"].upper(), store)
+        row = store.get(reviewed["module"]["id"])
+        self.assertEqual(row["name"], reviewed["module"]["name"])
+        self.assertEqual(result[-1], "install complete; disabled and stopped")
+        self.assertFalse(store.unit_root.exists())
+
+    def test_changed_valid_bundle_is_rejected_before_both_install_and_upgrade(self):
+        path = self.archive({"packages": []})
+        digest = json.loads(self.cli(path, "--json").stdout)["sha256"]
+        self.archive({"name": "Changed after review", "packages": []})
+        store = runtime.Store(self.work / "modules", self.work / "unit-files")
+        for action in ("install", "upgrade"):
+            with self.subTest(action=action), self.assertRaisesRegex(runtime.Error, "differs from"):
+                self.install_cli(path, digest, store, action)
+        self.assertFalse(store.directory.exists())
+        self.assertFalse(store.unit_root.exists())
+
+    def test_digest_does_not_grant_trust_or_follow_symlinks(self):
+        path = self.archive({"mode": "native", "packages": []})
+        digest = json.loads(self.cli(path, "--json").stdout)["sha256"]
+        store = runtime.Store(self.work / "modules", self.work / "unit-files")
+        untrusted = subprocess.run(
+            [sys.executable, str(ROOT / "lpkg/lpkg.py"), "module", "install", str(path),
+             "--expect-sha256", digest], text=True, capture_output=True, timeout=5)
+        self.assertEqual(untrusted.returncode, 2)
+        self.assertIn("--trust-code", untrusted.stderr)
+        link = self.work / "alias.lmod"
+        link.symlink_to(path)
+        with self.assertRaisesRegex(runtime.Error, "non-symlink"):
+            self.install_cli(link, digest, store)
+        with self.assertRaisesRegex(runtime.Error, "exactly 64 hexadecimal"):
+            self.install_cli(path, "invalid", store)
+        with self.assertRaisesRegex(runtime.Error, "explicit --trust-root required"):
+            self.install_cli(path, digest, store)
+        self.assertEqual(store.entries(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

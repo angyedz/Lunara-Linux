@@ -60,12 +60,13 @@ A systemd generator materializes enabled drop-ins under the runtime generator di
 
 ## Lunara Module Runtime (experimental)
 
-Download a module from its author yourself, then pass the local `.lmod` bundle to Lunara. There is no built-in discovery catalog, GitHub lookup, or install-by-URL. `lpkg module review FILE.lmod --json` is the read-only API for a frontend; `sudo lpkg module install FILE.lmod --trust-code` installs the reviewed file after explicit consent, disabled and stopped. Unlike package profiles they own files and a running service. Installed code lives under /var/lib/lunara/modules/ID/ (module.json, bin/, lib/, config/, assets/). A separate systemd StateDirectory /var/lib/lunara-runtime/ID stores persistent service data; with DynamicUser systemd may use /var/lib/private internally. DEB dependencies are installed separately via lpkg or apt; runtime checks their presence but never uninstalls them. No global mounts, copied DEB dependencies or host library injection.
+Download a module from its author yourself, then pass the local `.lmod` bundle to Lunara. There is no built-in discovery catalog, GitHub lookup, or install-by-URL. `lpkg module review FILE.lmod --json` is the read-only API for a frontend; `sudo lpkg module install FILE.lmod --trust-code` installs a local file after explicit consent, disabled and stopped. Frontends should pass `--expect-sha256 DIGEST` using the JSON review digest to bind consent to the exact reviewed bytes. This check is also available for local upgrades. It is not a signature check and does not replace any trust flags. Unlike package profiles they own files and a running service. Installed code lives under /var/lib/lunara/modules/ID/ (module.json, bin/, lib/, config/, assets/). A separate systemd StateDirectory /var/lib/lunara-runtime/ID stores persistent service data; with DynamicUser systemd may use /var/lib/private internally. DEB dependencies are installed separately via lpkg or apt; runtime checks their presence but never uninstalls them. No global mounts, copied DEB dependencies or host library injection.
 
 ```sh
 python3 lpkg/build-module.py lpkg/examples/runtime-demo /tmp/runtime-demo.lmod
 lpkg module review /tmp/runtime-demo.lmod
-sudo lpkg module install /tmp/runtime-demo.lmod --trust-code
+# Replace DIGEST with the displayed SHA-256 after reviewing the module.
+sudo lpkg module install /tmp/runtime-demo.lmod --trust-code --expect-sha256 DIGEST
 sudo lpkg module enable runtime-demo
 sudo lpkg module start runtime-demo
 lpkg module status runtime-demo

@@ -52,8 +52,10 @@ jobs:
           sudo systemctl daemon-reload
           systemd-analyze verify lpkg/systemd/*.service lpkg/systemd/lunara-module-ota.timer
           python3 lpkg/build-module.py lpkg/examples/runtime-demo /tmp/runtime-demo.lmod
-          lpkg module review /tmp/runtime-demo.lmod --json | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["module"]["id"] == "runtime-demo" and p["signature_status"] == "not-verified" and p["trust_granted"] is False'
-          sudo lpkg module install /tmp/runtime-demo.lmod --trust-code
+          digest=$(lpkg module review /tmp/runtime-demo.lmod --json | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["module"]["id"] == "runtime-demo" and p["signature_status"] == "not-verified" and p["trust_granted"] is False; print(p["sha256"])')
+          if sudo lpkg module install /tmp/runtime-demo.lmod --trust-code --expect-sha256 "$(printf '%064d' 0)"; then exit 1; fi
+          sudo test ! -e /var/lib/lunara/modules/runtime-demo
+          sudo lpkg module install /tmp/runtime-demo.lmod --trust-code --expect-sha256 "$digest"
           lpkg module doctor runtime-demo --json | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p["module"]["id"] == "runtime-demo" and not p["recovery_mode"]'
           lpkg module settings-json | python3 -c 'import json,sys; assert json.load(sys.stdin)["extensions"][0]["id"] == "runtime-demo"'
           sudo lpkg module enable runtime-demo
