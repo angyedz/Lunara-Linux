@@ -14,7 +14,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: make check
+      - name: Run repository checks with system Python and Pillow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil
+          export PATH="/usr/bin:$PATH"
+          python3 -c 'from PIL import Image'
+          make check
       - run: python3 lpkg/lpkg.py --version
       - name: Exercise real APT simulation on Ubuntu 26.04
         run: |
