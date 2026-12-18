@@ -1,7 +1,7 @@
 name: lpkg tests
 on:
   push:
-    branches: ['features/modular-system', 'features/lmr-platform']
+    branches: ['features/modular-system', 'features/lmr-platform', 'features/lmr-reviewed-digest-dec18']
   pull_request:
     paths: ['lpkg/**', 'tests/test_*.py', 'config/**', 'scripts/build-lpkg-deb.sh', 'scripts/test-lpkg-apt.sh', 'scripts/stage-lpkg-apt.sh', 'scripts/test-staged-apt.sh', 'scripts/test-lmr-https.sh', '.github/workflows/lpkg.yml']
   workflow_dispatch:
